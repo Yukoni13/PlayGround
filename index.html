@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+  <meta name="theme-color" content="#0b1018">
+  <title>RIFTBOUND — Physique & chaos</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="game-shell">
+    <canvas id="game" aria-label="Arène de combat physique"></canvas>
+    <div class="vignette"></div>
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Riftbound accueil"><span class="brand-mark">R</span><span>RIFT<span class="brand-accent">BOUND</span><small>PHYSIQUE · LIBERTÉ · COMBAT</small></span></a>
+      <div class="top-actions"><span class="live-pill"><i></i> ARÈNE ACTIVE</span><button class="icon-button" id="sound-toggle" title="Son">♫</button><button class="icon-button" id="pause-button" title="Pause">Ⅱ</button></div>
+    </header>
+    <section class="hud" id="hud" hidden>
+      <div class="player-card glass">
+        <div class="portrait">✦</div><div class="player-data"><div class="row-label"><span>VOYAGEUR</span><span id="level-label">RANG 01</span></div><div class="health-track"><span id="health-bar"></span></div><div class="row-label sub"><span id="health-label">100 / 100 PV</span><span id="xp-label">0 / 120 XP</span></div><div class="xp-track"><span id="xp-bar"></span></div></div>
+      </div>
+      <div class="wave-card glass"><span class="eyebrow">SECTEUR 01</span><strong id="wave-label">VAGUE 01</strong><span id="enemy-count">1 ENNEMI EN APPROCHE</span></div>
+      <div class="weapon-card glass"><span class="weapon-icon" id="weapon-icon">⚔</span><div><span class="eyebrow">ARME ÉQUIPÉE</span><strong id="weapon-label">Lame vagabonde</strong><small id="weapon-weight">LÉGÈRE · 8 KG</small></div><kbd id="weapon-key">1</kbd></div>
+    </section>
+    <div id="toast" class="toast" aria-live="polite"></div>
+    <aside id="stats-panel" class="stats-panel glass" hidden>
+      <button id="close-stats" class="close-button">×</button><span class="eyebrow">PROGRESSION LIBRE</span><h2>Votre maîtrise</h2><p class="panel-copy">Ajustez vos valeurs actives. Les ennemis, eux, ne font pas pause.</p>
+      <div class="stat-line"><div><b>Force</b><span id="str-value">10</span></div><input id="str-slider" type="range" min="1" max="100" value="10"><small>Maniement · poussée · impacts</small></div>
+      <div class="stat-line"><div><b>Vitesse</b><span id="spd-value">10</span></div><input id="spd-slider" type="range" min="1" max="100" value="10"><small>Déplacement · dash · esquive</small></div>
+      <div class="stat-line"><div><b>Dégâts</b><span id="dmg-value">10</span></div><input id="dmg-slider" type="range" min="1" max="100" value="10"><small>Amplifie vos coups physiques</small></div>
+      <div class="stat-foot"><span>Points à répartir</span><b id="points-left">0</b></div>
+    </aside>
+    <div id="controls-hint" class="controls-hint"><span class="keycap">A / D</span> BOUGER <span class="keycap">ESPACE</span> SAUTER / DASH <span class="keycap">CLIC</span> FRAPPER <span class="keycap">E</span> LANCER / RAMASSER <span class="keycap">TAB</span> STATS</div>
+    <div id="touch-controls" class="touch-controls" aria-label="Commandes tactiles"><div class="touch-left"><button class="touch-btn" data-key="a">◀</button><button class="touch-btn" data-key="d">▶</button></div><div class="touch-right"><button class="touch-btn" data-action="dash">↗</button><button class="touch-btn attack-touch" data-action="attack">⚔</button><button class="touch-btn" data-action="throw">⤴</button><button class="touch-btn" data-action="jump">↑</button></div></div>
+    <section id="start-screen" class="screen-overlay">
+      <div class="intro-card"><div class="intro-kicker"><span>EXPÉDITION 01</span><span class="line"></span><span>LA FAILLE</span></div><h1>La force<br>ne fait <em>pas tout.</em></h1><p>Un monde où chaque impact écrit sa propre histoire. Maîtrisez votre arme, détournez l'environnement et improvisez votre victoire.</p><div class="intro-buttons"><button id="play-button" class="primary-button">ENTRER DANS L'ARÈNE <span>↗</span></button><button id="how-button" class="text-button">COMMENT JOUER <span>↓</span></button></div><div class="intro-note"><span>◈</span> COMBATS PHYSIQUES · STRATÉGIES ÉMERGENTES</div></div>
+      <div class="start-side"><div class="orbit orbit-one"></div><div class="orbit orbit-two"></div><div class="side-caption"><span>01 — 05</span><span>LA MAÎTRISE SE GAGNE</span></div><div class="side-quote">« La meilleure arme est celle que vous savez utiliser. »</div></div>
+    </section>
+    <section id="pause-screen" class="screen-overlay modal-overlay" hidden><div class="modal-card"><span class="eyebrow">PRENEZ VOTRE TEMPS</span><h2>Pause tactique</h2><p>Préparez votre prochain mouvement.</p><button id="resume-button" class="primary-button">REPRENDRE <span>↗</span></button><button id="pause-stats-button" class="text-button">AJUSTER MES STATS</button></div></section>
+    <section id="gameover-screen" class="screen-overlay modal-overlay" hidden><div class="modal-card"><span class="eyebrow">L'ARÈNE A PARLÉ</span><h2>À terre.<br><em>Pas vaincu.</em></h2><p id="run-summary">Votre prochaine tentative sera différente.</p><button id="retry-button" class="primary-button">RECOMMENCER <span>↗</span></button></div></section>
+    <div class="bottom-mark">RIFTBOUND <span>·</span> UNE ARÈNE, MILLE FAÇONS DE GAGNER</div>
+  </main>
+  <script src="game.js"></script>
+</body>
+</html>
