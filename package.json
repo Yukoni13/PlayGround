@@ -1,0 +1,8 @@
+{
+  "scripts": {
+    "start": "npx serve public -l 3002"
+  },
+  "dependencies": {
+    "serve": "^14.2.4"
+  }
+}
