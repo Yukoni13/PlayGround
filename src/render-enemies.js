@@ -604,6 +604,58 @@ function drawBoss(ctx, e, time, windup, attack) {
       ctx.fillStyle = rgba(def.accent, 0.75); circle(ctx, w * 0.1, h * 0.4, 6); ctx.fill();
       ctx.restore();
     }
+  } else if (k === 'god_king') {
+    const fl = Math.sin(time * 2) * 6;
+    ctx.save(); ctx.translate(0, fl);
+    // ailes de lumière
+    const wings = 3;
+    for (let wi = 0; wi < wings; wi++) {
+      for (const sx of [-1, 1]) {
+        ctx.save(); ctx.translate(sx * w * 0.1, -h * 0.66 - wi * h * 0.08);
+        ctx.rotate((sx > 0 ? 1 : -1) * (0.4 + wi * 0.34 + Math.sin(time * 2.4 + wi) * 0.12));
+        ctx.globalCompositeOperation = 'lighter';
+        const wg = ctx.createLinearGradient(0, 0, w * 0.9, 0);
+        wg.addColorStop(0, rgba(def.accent, 0.6)); wg.addColorStop(1, rgba('#b58cff', 0));
+        ctx.fillStyle = wg;
+        ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(w * 0.35, -h * 0.12, w * (0.9 - wi * 0.12), -h * 0.06); ctx.quadraticCurveTo(w * 0.4, h * 0.02, 0, h * 0.05); ctx.closePath(); ctx.fill();
+        ctx.restore();
+      }
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    // robe
+    const rg = ctx.createLinearGradient(0, -h * 0.72, 0, 10);
+    rg.addColorStop(0, C('#5a3fb0')); rg.addColorStop(0.5, C('#7a5bc9')); rg.addColorStop(1, C('#2a1b5a'));
+    ctx.fillStyle = e.flash > 0 ? '#fff' : rg;
+    ctx.beginPath(); ctx.moveTo(-w * 0.2, -h * 0.72); ctx.quadraticCurveTo(-w * 0.44, -h * 0.3, -w * 0.34, 8);
+    ctx.quadraticCurveTo(-w * 0.12, 16, 0, 6); ctx.quadraticCurveTo(w * 0.12, 16, w * 0.34, 8);
+    ctx.quadraticCurveTo(w * 0.44, -h * 0.3, w * 0.2, -h * 0.72); ctx.closePath(); ctx.fill(); ctx.stroke();
+    // bordure dorée & étole
+    ctx.strokeStyle = C('#ffe2a0'); ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.moveTo(-w * 0.34, 4); ctx.quadraticCurveTo(-w * 0.12, 12, 0, 2); ctx.quadraticCurveTo(w * 0.12, 12, w * 0.34, 4); ctx.stroke();
+    ctx.fillStyle = C('#ffe2a0'); poly(ctx, [[-w * 0.08, -h * 0.7], [w * 0.08, -h * 0.7], [w * 0.04, -h * 0.36], [0, -h * 0.28], [-w * 0.04, -h * 0.36]]); ctx.fill();
+    // plastron
+    ctx.fillStyle = C('#ffe9b0'); poly(ctx, [[-w * 0.24, -h * 0.72], [w * 0.24, -h * 0.72], [w * 0.16, -h * 0.56], [0, -h * 0.48], [-w * 0.16, -h * 0.56]]); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = C('#8a5ad0'); star(ctx, 0, -h * 0.6, 8, 4, 0.35, 0); ctx.fill();
+    // tête
+    ctx.fillStyle = C('#fbeed0'); circle(ctx, 0, -h * 0.8, h * 0.09); ctx.fill(); ctx.stroke();
+    // couronne
+    ctx.fillStyle = C('#ffe07a'); glow(ctx, def.accent, 12);
+    poly(ctx, [[-w * 0.13, -h * 0.87], [-w * 0.16, -h * 1.0], [-w * 0.07, -h * 0.92], [0, -h * 1.04], [w * 0.07, -h * 0.92], [w * 0.16, -h * 1.0], [w * 0.13, -h * 0.87]]); ctx.fill(); ctx.stroke();
+    // halo
+    ctx.strokeStyle = C('#ffe9a8'); ctx.lineWidth = 3;
+    ellipse(ctx, 0, -h * 0.86, w * 0.3, h * 0.04); ctx.stroke(); noGlow(ctx);
+    // yeux
+    ctx.fillStyle = '#ffd479'; glow(ctx, '#ffe07a', 10); rr(ctx, -w * 0.06, -h * 0.82, w * 0.045, 4.5, 2); ctx.fill(); rr(ctx, w * 0.02, -h * 0.82, w * 0.045, 4.5, 2); ctx.fill(); noGlow(ctx);
+    // épée de lumière
+    const swing = windup ? -0.9 : attack ? 0.7 : 0.25 + Math.sin(time * 1.6) * 0.08;
+    ctx.save(); ctx.translate(w * 0.26, -h * 0.56); ctx.rotate(swing);
+    ctx.strokeStyle = '#6b4a2e'; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(0, 6); ctx.lineTo(0, -14); ctx.stroke();
+    const sg = ctx.createLinearGradient(0, -14, 0, -h * 0.9); sg.addColorStop(0, C('#ffe9a8')); sg.addColorStop(1, '#ffffff');
+    ctx.fillStyle = sg; glow(ctx, def.accent, 18);
+    poly(ctx, [[-6, -14], [6, -14], [4, -h * 0.72], [0, -h * 0.86], [-4, -h * 0.72]]); ctx.fill(); noGlow(ctx);
+    ctx.fillStyle = C('#ffe2a0'); rr(ctx, -13, -18, 26, 6, 3); ctx.fill();
+    ctx.restore();
+    ctx.restore();
   }
 }
 
