@@ -68,7 +68,7 @@ export function encounterUnlocked(save, monsterId) {
   const def = MONSTER_BY_ID[monsterId];
   if (!def) return false;
   const zone = ZONE_BY_ID[def.zone];
-  if (zone.index >= save.zonesUnlocked && !save.cleared.includes(z.encounters[3])) {
+  if (zone.index >= save.zonesUnlocked && !save.cleared.includes(zone.encounters[3])) {
     if (zone.index > save.zonesUnlocked - 1) return false;
   }
   const idx = zone.encounters.indexOf(monsterId);

@@ -84,8 +84,9 @@ Object.assign(Game.prototype, {
     this.actors = [];
     this.world.halfWidth = halfW;
 
-    const px = -Math.min(380, halfW * 0.32);
-    const ex = Math.min(470, halfW * 0.36) + (def.dragon ? Math.min(220, def.size * 22) : 0);
+    const narrow = clamp((this.screen.w || 1280) / 1100, 0.46, 1);
+    const px = -Math.min(380, halfW * 0.32) * narrow;
+    const ex = (Math.min(470, halfW * 0.36) + (def.dragon ? Math.min(220, def.size * 22) : 0)) * narrow;
     this.player = this.spawnPlayer(px);
     this.enemy = this.spawnMonster(def, ex);
     this.actors.push(this.player, this.enemy);
@@ -266,7 +267,9 @@ Object.assign(Game.prototype, {
       body.userData.friendly = !!actor.isPlayer;
       body.userData.lastOwner = actor;
       body.userData.thrown = false; body.userData.returning = false; body.userData.hasHitSinceThrow = false;
-      body.userData.hitMap.clear(); body.userData.hitCount.clear();
+      if (body.userData.hitMap) body.userData.hitMap.clear();
+      if (body.userData.hitCount) body.userData.hitCount.clear();
+      if (body.userData.hitTimes) body.userData.hitTimes.clear();
       if (body.weapon.special === 'card') {
         actor.cardHeldId = body.id; body.userData.cardResolved = false;
       }

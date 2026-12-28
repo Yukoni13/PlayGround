@@ -314,7 +314,7 @@ Object.assign(Game.prototype, {
             const boost = p.type === 'rock' ? 1.25 : 1.18;
             p.vx = -p.vx * boost + wv.x * 0.85;
             p.vy = -p.vy * boost + wv.y * 0.85 - (p.type === 'rock' ? 60 : 0);
-            p.owner = player; p.friendly = true; p.deflected = true; p.hitMap.clear();
+            p.owner = player; p.friendly = true; p.deflected = true; if (p.hitMap) p.hitMap.clear(); else p.hitMap = new Set();
             p.color = '#9ff3ff'; p.life = Math.max(p.life, p.age + 1.6);
             this.audio.play('block', 0.03);
             this.spawnRing(p.x, p.y, 6, 44, 0.24, '#9ff3ff', 3);

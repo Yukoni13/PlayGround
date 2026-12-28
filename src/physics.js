@@ -285,7 +285,9 @@ export class World {
     const W = this.halfWidth;
     for (const b of this.bodies) {
       if (b.isStatic || b.heldBy || b.sleeping) continue;
-      b.onGround = false;
+      // Le drapeau de contact sol est calculé au premier passage ; la seconde passe
+      // ne doit pas l'effacer alors que la pénétration vient d'être résorbée.
+      if (!secondPass) b.onGround = false;
       if (b.shape === 'circle') {
         // Sol
         const bottom = b.pos.y + b.groundExtent;

@@ -309,6 +309,11 @@ Object.assign(Game.prototype, {
         if (e.attackType === 'brawl') {
           e.attackPhase = 'strike'; e.attackTimer = e.strikeDur || 0.16; e.strikeKick = false;
         } else {
+          if (!e.heldBody || !e.heldBody.weapon) {
+            // Désarmé pendant la préparation : il bascule sur un coup à mains nues.
+            this.enemyStartBrawl(e, this.enemyAimAt(e, 0.08), true);
+            return;
+          }
           e.attackAim = this.enemyAimAt(e, 0.08);
           e.attackPhase = 'strike'; e.attackTimer = e.strikeDur || 0.24; e.strikeKick = false;
           e.strikeDur = clamp(0.16 + Math.sqrt(e.heldBody.weapon.mass) * 0.018, 0.17, 0.42) / clamp(e.def.aggression / 3, 0.8, 1.4);

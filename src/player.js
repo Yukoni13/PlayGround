@@ -38,6 +38,7 @@ Object.assign(Game.prototype, {
     if (!canAct) return;
     if (inp.touchMode === 'simplified' && mode === 'touch') {
       const e = this.enemy;
+      const m = inp.move;
       let base;
       let oscAmp = 0.42, oscSpeed = 6.0;
       if (e && e.alive) {
@@ -52,7 +53,6 @@ Object.assign(Game.prototype, {
           oscAmp = 0.06;
         }
       } else {
-        const m = inp.move;
         base = Math.abs(m.x) > 0.2 ? (m.x > 0 ? 0 : Math.PI) : (p.autoSwingAim ?? 0);
       }
       p.autoSwingT += dt;
@@ -189,10 +189,14 @@ Object.assign(Game.prototype, {
             runSpeed *= clamp(1 - (req / Math.max(1, eff.force)) * 0.42, 0.36, 1);
           }
           const dir = inp.move.x;
+          const thrustingProp = !!(p.thrusting && p.heldBody && p.heldBody.weapon && p.heldBody.weapon.special === 'propulsive');
           if (p.body.onGround) {
-            const target = dir * runSpeed;
-            const accel = (p.body.vel.x * target < 0 ? 4200 : 3300);
-            p.body.vel.x = toward(p.body.vel.x, target, accel * dt);
+            // L'épée propulsive domine le freinage au sol : sa poussée ne doit pas être annulée par le contrôle de marche.
+            if (!thrustingProp) {
+              const target = dir * runSpeed;
+              const accel = (p.body.vel.x * target < 0 ? 4200 : 3300);
+              p.body.vel.x = toward(p.body.vel.x, target, accel * dt);
+            }
           } else {
             if (dir !== 0) {
               const accel = 1150 + eff.speed * 0.65;

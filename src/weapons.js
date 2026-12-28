@@ -155,7 +155,10 @@ Object.assign(Game.prototype, {
     b.ignoreActor = actor; b.ignoreTimer = 0.14;
     b.userData.friendly = !!actor.isPlayer; b.userData.thrower = actor; b.userData.throwTime = this.time; b.userData.lastOwner = actor;
     b.userData.thrown = true; b.userData.hasHitSinceThrow = false;
-    b.userData.hitMap.clear(); b.userData.hitCount.clear(); if (b.userData.hitTimes) b.userData.hitTimes.clear();
+    if (b.userData.hitMap) b.userData.hitMap.clear();
+    if (b.userData.hitCount) b.userData.hitCount.clear();
+    if (b.userData.hitTimes) b.userData.hitTimes.clear();
+    if (!isWeapon) { b.userData.lastThrower = actor; b.userData.thrownAt = this.time; }
     b.userData.willReturn = false; b.userData.returning = false; b.userData.returnAt = 0; b.userData.returnSince = 0;
     b.userData.willReturn = false;
     delete b.userData.boomerang;

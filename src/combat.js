@@ -379,6 +379,7 @@ Object.assign(Game.prototype, {
       if (this.save.zonesUnlocked < targetZones) { this.save.zonesUnlocked = targetZones; unlockedZone = true; }
     }
     this.addKillEffort(e);
+    this.save.totals.wins = (this.save.totals.wins || 0) + 1;
     this.saveNow();
     this.outcome = 'victory'; this.outcomeTimer = 0; this.outcomeShown = false;
     this.slowmo = 1.15; this.screenShake(10);
@@ -452,12 +453,12 @@ Object.assign(Game.prototype, {
       } else if (imp.type === 'body') {
         const { a, b } = imp;
         if (!a || !b) continue;
-        if (a.kind === 'weapon' && b.kind === 'character') this.handleWeaponActorImpact(a, b, imp);
-        else if (b.kind === 'weapon' && a.kind === 'character') this.handleWeaponActorImpact(b, a, imp);
+        if (a.kind === 'weapon' && b.kind === 'character' && b.actor) this.handleWeaponActorImpact(a, b.actor, imp);
+        else if (b.kind === 'weapon' && a.kind === 'character' && a.actor) this.handleWeaponActorImpact(b, a.actor, imp);
         if (a.kind === 'weapon' && b.kind === 'prop') this.handleWeaponPropImpact(a, b, imp);
         else if (b.kind === 'weapon' && a.kind === 'prop') this.handleWeaponPropImpact(b, a, imp);
-        if (a.kind === 'prop' && b.kind === 'character') this.handlePropActorImpact(a, b, imp);
-        else if (b.kind === 'prop' && a.kind === 'character') this.handlePropActorImpact(b, a, imp);
+        if (a.kind === 'prop' && b.kind === 'character' && b.actor) this.handlePropActorImpact(a, b.actor, imp);
+        else if (b.kind === 'prop' && a.kind === 'character' && a.actor) this.handlePropActorImpact(b, a.actor, imp);
       }
     }
   },
