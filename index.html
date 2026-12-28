@@ -4,13 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#0b0814">
-<meta name="description" content="PHYSICIA — RPG 2D en monde ouvert : cinq régions libres (forêt, neige, désert, montagnes, volcan), corps ragdoll, cinq gardiens et cinq armes originelles, sans ordre imposé.">
-<title>PHYSICIA — Les Cinq Régions</title>
+<meta name="description" content="Aetheria — RPG 2D en monde ouvert : 5 nations, corps ragdoll, 4 armes originelles à réunir pour ouvrir la Porte Céleste.">
+<title>Aetheria — Le Réveil des Dieux</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230d0a17'/%3E%3Cpath d='M16 4l9 9-9 15-9-15z' fill='%23ffd479'/%3E%3Ccircle cx='16' cy='14' r='3.4' fill='%23fff6d8'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="./styles.css">
 </head>
 <body>
-<canvas id="game-canvas" aria-label="Monde de Physicia"></canvas>
+<canvas id="game-canvas" aria-label="Monde d'Aetheria"></canvas>
 
 <!-- ══════════════ HUD ══════════════ -->
 <div id="hud" class="hidden" aria-live="off">
@@ -40,14 +40,13 @@
   </div>
 
   <div class="hud-tr">
-    <div class="origin-panel glass">
-      <div class="origin-title"><span>Armes originelles</span><b id="hud-orig-count">0 / 5</b></div>
-      <div class="origin-pips">
-        <div class="origin-pip" data-orig="0"><i></i><span>Épée-Racine</span><small>Forêt</small></div>
-        <div class="origin-pip" data-orig="1"><i></i><span>Faux de Givre</span><small>Neige</small></div>
-        <div class="origin-pip" data-orig="2"><i></i><span>Cimeterre du Zénith</span><small>Désert</small></div>
-        <div class="origin-pip" data-orig="3"><i></i><span>Hache de l'Orage</span><small>Montagnes</small></div>
-        <div class="origin-pip" data-orig="4"><i></i><span>Marteau de Magma</span><small>Volcan</small></div>
+    <div class="relic-panel glass">
+      <div class="relic-title"><span>Armes originelles</span><b id="hud-orig-count">0 / 4</b></div>
+      <div class="relic-pips">
+        <div class="relic-pip" data-orig="0"><i></i><span>Épée-Racine</span><small>Forêt</small></div>
+        <div class="relic-pip" data-orig="1"><i></i><span>Faux de Givre</span><small>Neige</small></div>
+        <div class="relic-pip" data-orig="2"><i></i><span>Marteau de Magma</span><small>Volcan</small></div>
+        <div class="relic-pip" data-orig="3"><i></i><span>Hache de l'Orage</span><small>Montagnes</small></div>
       </div>
     </div>
     <div class="minimap-wrap glass">
@@ -96,21 +95,21 @@
   <div class="title-scrim"></div>
   <div class="title-wrap">
     <div class="title-left">
-      <div class="eyebrow">RPG 2D · Monde ouvert · Corps ragdoll · 5 régions libres</div>
-      <h1 class="logo">PHYSICIA</h1>
-      <div class="logo-sub">— Les Cinq Régions —</div>
-      <p class="tagline">Vous ne portez rien. Pas même une arme. Les cinq régions — forêt, neige, désert, montagnes et volcan — sont ouvertes dès le début, sans ordre imposé. Explorez, forgez votre légende, triomphez des <b>cinq gardiens</b> et réunissez les <b>cinq Armes originelles</b>.</p>
+      <div class="eyebrow">RPG 2D · Monde ouvert · Corps ragdoll · 5 nations</div>
+      <h1 class="logo">AETHERIA</h1>
+      <div class="logo-sub">— Le Réveil des Dieux —</div>
+      <p class="tagline">Vous ne portez rien. Pas même une arme. Explorez un monde immense, ramassez ce que les monstres laissent derrière eux, forgez votre légende et réunissez les <b>4 Armes originelles</b> pour franchir la Porte Céleste.</p>
       <div class="title-actions">
         <button id="btn-continue" class="btn btn-primary btn-xl hidden" type="button">Continuer</button>
         <button id="btn-new" class="btn btn-primary btn-xl" type="button">Nouvelle aventure</button>
       </div>
       <div id="save-info" class="save-info"></div>
-      <div class="regions-row">
-        <div class="region-pill" style="--nc:#8fe36a"><i>🌲</i><b>Forêt</b><small>Épée-Racine</small></div>
-        <div class="region-pill" style="--nc:#9fdcff"><i>❄</i><b>Neige</b><small>Faux de Givre</small></div>
-        <div class="region-pill" style="--nc:#ffd479"><i>☀</i><b>Désert</b><small>Cimeterre du Zénith</small></div>
-        <div class="region-pill" style="--nc:#ffd9a0"><i>⛰</i><b>Montagnes</b><small>Hache de l'Orage</small></div>
-        <div class="region-pill" style="--nc:#ff9a5a"><i>🌋</i><b>Volcan</b><small>Marteau de Magma</small></div>
+      <div class="nations-row">
+        <div class="nation-pill" style="--nc:#8fe36a"><i>1</i><b>Forêt</b><small>Épée-Racine</small></div>
+        <div class="nation-pill" style="--nc:#9fdcff"><i>2</i><b>Neige</b><small>Faux de Givre</small></div>
+        <div class="nation-pill" style="--nc:#ff9a5a"><i>3</i><b>Volcan</b><small>Marteau de Magma</small></div>
+        <div class="nation-pill" style="--nc:#ffd9a0"><i>4</i><b>Montagnes</b><small>Hache de l'Orage</small></div>
+        <div class="nation-pill" style="--nc:#ffe07a"><i>5</i><b>Royaume des Dieux</b><small>Souverain des Dieux</small></div>
       </div>
       <div class="controls-strip">
         <span><kbd>A</kbd><kbd>D</kbd> se déplacer</span>
@@ -152,7 +151,7 @@
 <div id="screen-map" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Carte du monde">
   <div class="map-modal">
     <header class="map-head">
-      <div><small>Physicia — 64 000 pixels, 5 régions libres</small><h2>Carte du monde</h2></div>
+      <div><small>Aetheria — 64 000 pixels de continent</small><h2>Carte du monde</h2></div>
       <button id="btn-map-close" class="btn btn-ghost btn-sm" type="button">Fermer <kbd>Tab</kbd></button>
     </header>
     <div class="map-canvas-wrap"><canvas id="worldmap" width="1560" height="560"></canvas></div>
@@ -163,6 +162,7 @@
       <span><i class="lg done"></i> Gardien vaincu</span>
       <span><i class="lg chest"></i> Coffre non ouvert</span>
       <span><i class="lg shrine"></i> Sanctuaire</span>
+      <span><i class="lg gate"></i> Porte Céleste (4 armes originelles requises)</span>
     </div>
   </div>
 </div>
@@ -180,9 +180,9 @@
 <!-- ══════════════ FIN ══════════════ -->
 <div id="screen-ending" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Victoire">
   <div class="modal ending-modal">
-    <div class="modal-kicker">Les cinq gardiens sont vaincus</div>
+    <div class="modal-kicker">Le Royaume des Dieux est libéré</div>
     <h2>Victoire</h2>
-    <p class="ending-text">Les gardiens de Physicia s'effacent dans un éclat doré. De la forêt au volcan, les cinq régions brillent d'une lumière nouvelle et les cinq Armes originelles chantent le nom de leur libérateur.</p>
+    <p class="ending-text">Le Souverain des Dieux s'efface dans un éclat doré. Les quatre Armes originelles brillent d'une lumière nouvelle et Aetheria tout entier se souvient de votre nom.</p>
     <div id="ending-stats" class="ending-stats"></div>
     <div class="modal-actions">
       <button id="btn-ending-continue" class="btn btn-primary" type="button">Continuer à explorer</button>

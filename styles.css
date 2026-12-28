@@ -1,4 +1,4 @@
-/* PHYSICIA — interface du RPG */
+/* AETHERIA — interface du RPG */
 :root {
   --bg: #09070f;
   --panel: rgba(18, 14, 28, 0.78);
@@ -173,32 +173,32 @@ kbd {
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
 }
 
-.origin-panel { padding: 9px 11px; width: 100%; }
-.origin-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
-.origin-title b { color: var(--gold); font-size: 12px; letter-spacing: 0.05em; }
-.origin-title b.complete { color: var(--green); text-shadow: 0 0 12px rgba(143, 227, 176, 0.5); }
-.origin-pips { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
-.origin-pip {
+.relic-panel { padding: 9px 11px; width: 100%; }
+.relic-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.relic-title b { color: var(--gold); font-size: 12px; letter-spacing: 0.05em; }
+.relic-title b.complete { color: var(--green); text-shadow: 0 0 12px rgba(143, 227, 176, 0.5); }
+.relic-pips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.relic-pip {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
   padding: 6px 3px 5px; border-radius: 9px; text-align: center;
   background: rgba(255, 255, 255, 0.035); border: 1px solid var(--line);
   opacity: 0.62; transition: all 0.25s ease;
 }
-.origin-pip i {
+.relic-pip i {
   width: 14px; height: 14px; transform: rotate(45deg); border-radius: 3px;
   background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.25);
   margin-bottom: 3px;
 }
-.origin-pip span { font-size: 9.5px; font-weight: 700; color: var(--muted); line-height: 1.15; }
-.origin-pip small { font-size: 8.5px; color: var(--faint); letter-spacing: 0.04em; text-transform: uppercase; }
-.origin-pip.done {
+.relic-pip span { font-size: 9.5px; font-weight: 700; color: var(--muted); line-height: 1.15; }
+.relic-pip small { font-size: 8.5px; color: var(--faint); letter-spacing: 0.04em; text-transform: uppercase; }
+.relic-pip.done {
   opacity: 1; background: linear-gradient(165deg, rgba(255, 212, 121, 0.2), rgba(255, 122, 74, 0.08));
   border-color: rgba(255, 212, 121, 0.5);
   box-shadow: 0 0 16px rgba(255, 212, 121, 0.16);
 }
-.origin-pip.done i { background: var(--gold); border-color: #fff3c4; box-shadow: 0 0 10px rgba(255, 212, 121, 0.75); }
-.origin-pip.done span { color: #fff2d0; }
-.origin-pip.done small { color: var(--accent); }
+.relic-pip.done i { background: var(--gold); border-color: #fff3c4; box-shadow: 0 0 10px rgba(255, 212, 121, 0.75); }
+.relic-pip.done span { color: #fff2d0; }
+.relic-pip.done small { color: var(--accent); }
 
 .minimap-wrap { width: 100%; padding: 7px; position: relative; overflow: hidden; }
 #minimap { display: block; width: 100%; height: auto; aspect-ratio: 440 / 150; border-radius: 9px; background: rgba(0, 0, 0, 0.35); }
@@ -299,13 +299,13 @@ kbd {
 .toast-ico { flex: 0 0 auto; font-size: 14px; line-height: 1.35; }
 .toast-msg { min-width: 0; }
 .toast-loot { border-left-color: var(--gold); }
-.toast-origin { border-left-color: #ff9a4a; box-shadow: 0 10px 28px rgba(255, 150, 70, 0.22); }
+.toast-relic { border-left-color: #ff9a4a; box-shadow: 0 10px 28px rgba(255, 150, 70, 0.22); }
 .toast-boss { border-left-color: var(--red); }
 .toast-level { border-left-color: #ffe07a; }
 .toast-warn { border-left-color: #ffb454; }
 .toast-save { border-left-color: var(--cyan); }
 .toast-loot .toast-ico { color: var(--gold); }
-.toast-origin .toast-ico { color: #ffb06a; }
+.toast-relic .toast-ico { color: #ffb06a; }
 .toast-boss .toast-ico { color: var(--red); }
 .toast-level .toast-ico { color: #ffe07a; }
 .toast-warn .toast-ico { color: #ffb454; }
@@ -348,20 +348,20 @@ kbd {
 .tagline b { color: var(--accent); }
 .title-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 22px; }
 .save-info { margin-top: 10px; font-size: 12.5px; color: var(--muted); text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8); }
-.regions-row {
+.nations-row {
   display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px;
   width: 100%; margin-top: 26px;
 }
-.region-pill {
+.nation-pill {
   position: relative; padding: 10px 10px 9px; border-radius: 11px;
   background: rgba(15, 12, 24, 0.72); border: 1px solid var(--line);
   border-top: 3px solid var(--nc, var(--accent));
   backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   display: flex; flex-direction: column; gap: 1px; min-width: 0;
 }
-.region-pill i { font-style: normal; font-size: 10px; font-weight: 900; color: var(--nc, var(--accent)); letter-spacing: 0.1em; }
-.region-pill b { font-size: 12.5px; font-weight: 800; color: #fff5e4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.region-pill small { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nation-pill i { font-style: normal; font-size: 10px; font-weight: 900; color: var(--nc, var(--accent)); letter-spacing: 0.1em; }
+.nation-pill b { font-size: 12.5px; font-weight: 800; color: #fff5e4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nation-pill small { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .controls-strip {
   display: flex; flex-wrap: wrap; gap: 7px 13px; margin-top: 18px;
   font-size: 12px; color: var(--muted);
@@ -421,6 +421,7 @@ kbd {
 .lg.done { background: #8fe3b0; }
 .lg.chest { background: #ffb454; border-radius: 2px; }
 .lg.shrine { background: #8fe6ff; transform: rotate(45deg); border-radius: 1px; }
+.lg.gate { background: #c79bff; border-radius: 2px; }
 
 /* Dialogue */
 .dialog {
@@ -497,8 +498,8 @@ body.is-touch.in-game #touch-controls {
   .lvl-badge { width: 38px; height: 38px; }
   .lvl-badge b { font-size: 16px; }
   .weapon-desc { display: none; }
-  .origin-pip span, .origin-pip small { display: none; }
-  .origin-pip { padding: 7px 0; }
+  .relic-pip span, .relic-pip small { display: none; }
+  .relic-pip { padding: 7px 0; }
   .minimap-label { font-size: 9px; left: 8px; bottom: 8px; }
   .objective span { font-size: 11px; }
   .hud-br { right: 8px; bottom: 8px; }
@@ -507,7 +508,7 @@ body.is-touch.in-game #touch-controls {
   .boss-name b { font-size: 16px; }
   .boss-name small { font-size: 9px; }
   .title-wrap { padding: 22px 0; }
-  .regions-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .nations-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .ending-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dialog { bottom: 12px; padding: 12px; gap: 10px; }
   .dialog-portrait { width: 46px; height: 46px; font-size: 22px; }
@@ -516,7 +517,7 @@ body.is-touch.in-game #touch-controls {
 }
 @media (max-height: 620px) {
   .tagline { margin-top: 10px; }
-  .regions-row { margin-top: 14px; }
+  .nations-row { margin-top: 14px; }
   .controls-strip { margin-top: 10px; }
   .logo { font-size: clamp(46px, 9vw, 86px); }
 }

@@ -1,10 +1,10 @@
 // Assemblage du rendu : caméra, calques du monde, HUD dessiné sur toile, mini-carte et carte
-import { WEAPONS, ORIGINAL_IDS, WORLD_WIDTH, PLAYER_BASE, REGIONS } from './config.js';
+import { WEAPONS, ORIGINAL_IDS, GATE_X, WORLD_WIDTH, PLAYER_BASE, REGIONS } from './config.js';
 import {
   clamp, lerp, hash, groundY, SHRINES, CHESTS, NPCS, VILLAGES, ARENAS, LAVA_POOLS, regionIndexAt,
 } from './world.js';
 import { paletteAt, drawSky, drawParallax, drawWeather, TAU, css, rgba, circle, ellipse, poly, rr } from './render-common.js';
-import { drawGround, drawLava, drawPropsRange, drawStructuresBack, drawArenaSeals, drawWorldMapStatic, drawLandmarks, drawRegionalFeatures } from './render-world.js';
+import { drawGround, drawLava, drawPropsRange, drawStructuresBack, drawArenaSeals, drawWorldMapStatic } from './render-world.js';
 import {
   drawPlayer, drawWeapon, drawChest, drawShrine, drawPedestal, drawNPC, drawProjectile, drawParticles,
   drawFloatingTexts, drawPrompt,
@@ -72,11 +72,9 @@ export class Renderer {
       y0: cam.y - groundAnchor / zoom, y1: cam.y + (h - groundAnchor) / zoom,
     };
 
-    drawLandmarks(ctx, view, time);
     drawGround(ctx, view, pal, cam, time);
     drawArenaSeals(ctx, view, time, game);
     drawLava(ctx, view, time);
-    drawRegionalFeatures(ctx, view, time);
     drawStructuresBack(ctx, view, time, game);
     drawPropsRange(ctx, view.x0, view.x1, time, true);
 
@@ -209,6 +207,10 @@ export class Renderer {
       rg.addColorStop(1, `rgba(220,30,40,${strength})`);
       ctx.fillStyle = rg; ctx.fillRect(0, 0, w, h);
     }
+    if (game.godMode) {
+      ctx.fillStyle = 'rgba(255,220,120,0.85)'; ctx.font = 'bold 12px system-ui, sans-serif'; ctx.textAlign = 'left';
+      ctx.fillText('MODE INVULNÉRABLE', 14, h - 14);
+    }
   }
 
   drawCrosshair(ctx, game) {
@@ -278,6 +280,11 @@ export class Renderer {
       const vx = mx(v.x), vy = yMap(v.y);
       ctx.fillStyle = '#ffe6b0';
       ctx.beginPath(); ctx.moveTo(vx - 4, vy); ctx.lineTo(vx - 4, vy - 4); ctx.lineTo(vx, vy - 8); ctx.lineTo(vx + 4, vy - 4); ctx.lineTo(vx + 4, vy); ctx.closePath(); ctx.fill();
+    }
+    // porte
+    if (GATE_X > x0 && GATE_X < x1) {
+      ctx.fillStyle = game.gateOpen() ? '#ffe07a' : '#c79bff';
+      ctx.fillRect(mx(GATE_X) - 1.5, 2, 3, H - 4);
     }
     // sanctuaires
     for (const s of SHRINES) {
