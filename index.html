@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b0a10">
+<meta name="description" content="Physicia — RPG d'action 2D centré sur la physique : 25 armes, 20 monstres, 5 chapitres, inertie, lancers et enchantements.">
+<title>Physicia — RPG d'action physique</title>
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<canvas id="game-canvas" aria-label="Arène de Physicia"></canvas>
+
+<!-- ══════════════ HUD EN ARÈNE ══════════════ -->
+<div id="hud" class="hidden" aria-live="off">
+  <div class="hud-top">
+    <div class="hud-card player-card">
+      <div class="hud-row">
+        <span class="hud-name">Vous</span>
+        <span id="hud-bonus" class="bonus-chip hidden"></span>
+      </div>
+      <div class="bar hp-bar">
+        <div id="hud-php-lag" class="bar-lag"></div>
+        <div id="hud-php" class="bar-fill"></div>
+        <span id="hud-php-text" class="bar-text">0 / 0</span>
+      </div>
+      <div class="bar balance-bar" title="Équilibre : à zéro, vous êtes étourdi."><div id="hud-balance" class="bar-fill"></div></div>
+      <div class="hud-sub"><span id="hud-equip">—</span><span id="hud-stats">—</span></div>
+    </div>
+
+    <div class="hud-card enemy-card">
+      <div class="hud-row">
+        <span id="hud-ekind" class="kind-badge">Monstre</span>
+        <span id="hud-ethreat" class="threat-chip"></span>
+      </div>
+      <div class="hud-enemy-name"><span id="hud-ename">—</span><span id="hud-etitle" class="hud-subtitle"></span></div>
+      <div class="bar hp-bar enemy-hp">
+        <div id="hud-ehp-lag" class="bar-lag"></div>
+        <div id="hud-ehp" class="bar-fill"></div>
+        <span id="hud-ehp-text" class="bar-text">0 / 0</span>
+      </div>
+      <div class="bar balance-bar enemy-balance" title="Garde : à zéro, le monstre est déséquilibré."><div id="hud-epoise" class="bar-fill"></div></div>
+      <div class="hud-sub"><span id="hud-action">À l'affût</span><span id="hud-statuses"></span></div>
+    </div>
+
+    <div class="hud-actions">
+      <button id="hud-sound" class="icon-btn" type="button" title="Son" aria-label="Basculer le son">♪</button>
+      <button id="hud-pause" class="icon-btn" type="button" title="Pause (Échap)" aria-label="Pause">⏸</button>
+      <button id="hud-exit" class="icon-btn" type="button" title="Quitter l'arène" aria-label="Quitter l'arène">✕</button>
+    </div>
+  </div>
+
+  <div id="hud-combo" class="combo hidden"><b>x0</b><span>combo</span></div>
+
+  <div class="hud-bottom">
+    <div id="hud-item" class="item-pill">
+      <span id="hud-item-tier" class="tier-dot"></span>
+      <div class="item-text"><b id="hud-item-name">Mains nues</b><small id="hud-item-info">—</small></div>
+      <div class="item-meter"><div id="hud-item-meter"></div></div>
+    </div>
+  </div>
+
+  <div id="hud-hint" class="hud-hint"></div>
+</div>
+
+<div id="toasts" aria-live="polite"></div>
+
+<!-- ══════════════ MENU ══════════════ -->
+<section id="screen-menu" class="screen">
+  <div class="menu-wrap">
+    <header class="menu-hero">
+      <div class="eyebrow">RPG d'action physique · 2D · tactile &amp; clavier</div>
+      <h1 class="logo">PHYSICIA</h1>
+      <p class="tagline">Le poids des armes. L'élan des coups. <em>Aucune animation figée.</em></p>
+    </header>
+
+    <div class="menu-cta">
+      <button id="btn-start" class="btn btn-primary btn-xl" type="button">Start</button>
+      <div class="cta-hint">
+        <span class="cta-caption">Lancer l'expédition suivante</span>
+        <span id="menu-next" class="next-line">—</span>
+      </div>
+    </div>
+
+    <nav class="menu-nav" aria-label="Navigation principale">
+      <button id="btn-campaign" class="btn btn-ghost" type="button"><b>Campagne</b><small>Carte, chapitres &amp; statistiques</small></button>
+      <button id="btn-arsenal" class="btn btn-ghost" type="button"><b>Arsenal</b><small>25 armes &amp; enchantements</small></button>
+      <button id="btn-codex" class="btn btn-ghost" type="button"><b>Bestiaire</b><small>Monstres, paliers &amp; règles</small></button>
+      <button id="btn-settings" class="btn btn-ghost" type="button"><b>Réglages</b><small>Son, tactile, sauvegarde</small></button>
+    </nav>
+
+    <div class="menu-features">
+      <div class="feature"><span class="feature-num">25</span><b>armes</b><small>20 monstres + 5 spéciales, réparties sur 5 paliers de masse verrouillés.</small></div>
+      <div class="feature"><span class="feature-num">20</span><b>monstres</b><small>10 normaux, 5 mini-boss, 5 boss majeurs sur 5 chapitres.</small></div>
+      <div class="feature"><span class="feature-num">∞</span><b>physique</b><small>Soulevez, poussez, traînez, lancez, renvoyez. Le décor se souvient de chaque impact.</small></div>
+    </div>
+
+    <footer class="menu-foot">
+      <span id="menu-save-summary">—</span>
+      <span>Sauvegarde locale automatique</span>
+    </footer>
+  </div>
+</section>
+
+<!-- ══════════════ CAMPAGNE ══════════════ -->
+<section id="screen-campaign" class="screen hidden">
+  <div class="page">
+    <header class="page-head">
+      <button class="btn btn-ghost btn-sm" data-nav="menu" type="button">← Menu</button>
+      <div class="page-title"><small>Expédition</small><h2>Campagne</h2></div>
+      <nav class="page-nav">
+        <button class="btn btn-ghost btn-sm" data-nav="arsenal" type="button">Arsenal</button>
+        <button class="btn btn-ghost btn-sm" data-nav="codex" type="button">Bestiaire</button>
+        <button class="btn btn-ghost btn-sm" data-nav="settings" type="button">Réglages</button>
+      </nav>
+    </header>
+    <div class="campaign-grid">
+      <div class="campaign-main">
+        <div id="campaign-next" class="next-card"></div>
+        <div id="campaign-zones" class="zones"></div>
+      </div>
+      <aside class="side-col">
+        <div id="campaign-sheet" class="panel sheet"></div>
+      </aside>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ ARSENAL ══════════════ -->
+<section id="screen-arsenal" class="screen hidden">
+  <div class="page">
+    <header class="page-head">
+      <button class="btn btn-ghost btn-sm" data-nav="campaign" type="button">← Campagne</button>
+      <div class="page-title"><small>Collection</small><h2>Arsenal</h2></div>
+      <nav class="page-nav">
+        <button class="btn btn-ghost btn-sm" data-nav="menu" type="button">Menu</button>
+        <button class="btn btn-ghost btn-sm" data-nav="codex" type="button">Bestiaire</button>
+      </nav>
+    </header>
+    <div class="arsenal-toolbar">
+      <div id="arsenal-filters" class="chips-row" role="tablist" aria-label="Filtres d'armes"></div>
+      <div id="arsenal-count" class="muted"></div>
+    </div>
+    <div class="arsenal-layout">
+      <div id="arsenal-list" class="weapon-grid"></div>
+      <aside id="weapon-detail" class="panel weapon-detail"></aside>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════ CODEX ══════════════ -->
+<section id="screen-codex" class="screen hidden">
+  <div class="page">
+    <header class="page-head">
+      <button class="btn btn-ghost btn-sm" data-nav="menu" type="button">← Menu</button>
+      <div class="page-title"><small>Encyclopédie</small><h2>Bestiaire &amp; règles</h2></div>
+      <nav class="page-nav">
+        <button class="btn btn-ghost btn-sm" data-nav="arsenal" type="button">Arsenal</button>
+        <button class="btn btn-ghost btn-sm" data-nav="campaign" type="button">Campagne</button>
+      </nav>
+    </header>
+    <div id="codex-tabs" class="chips-row" role="tablist" aria-label="Sections du bestiaire"></div>
+    <div id="codex-body" class="codex-body"></div>
+  </div>
+</section>
+
+<!-- ══════════════ RÉGLAGES ══════════════ -->
+<section id="screen-settings" class="screen hidden">
+  <div class="page narrow">
+    <header class="page-head">
+      <button id="settings-back" class="btn btn-ghost btn-sm" type="button">← Retour</button>
+      <div class="page-title"><small>Options</small><h2>Réglages</h2></div>
+      <span></span>
+    </header>
+    <div class="settings-list">
+      <div class="panel setting-row">
+        <div><b>Effets sonores</b><small>Synthèse WebAudio intégrée, aucun fichier externe.</small></div>
+        <label class="switch"><input id="set-audio" type="checkbox"><span></span></label>
+      </div>
+      <div class="panel setting-row">
+        <div><b>Contrôles tactiles</b><small>Avancé : deux joysticks, visée libre. Simplifié : visée et frappes assistées.</small></div>
+        <select id="set-touch-mode" class="select">
+          <option value="advanced">Avancé (2 sticks)</option>
+          <option value="simplified">Simplifié (assisté)</option>
+        </select>
+      </div>
+      <div class="panel setting-row">
+        <div><b>Afficher les contrôles tactiles</b><small>Auto les montre uniquement quand une entrée tactile est détectée.</small></div>
+        <select id="set-show-touch" class="select">
+          <option value="auto">Auto</option>
+          <option value="always">Toujours</option>
+          <option value="never">Jamais</option>
+        </select>
+      </div>
+      <div class="panel setting-row danger-row">
+        <div><b>Réinitialiser la sauvegarde</b><small>Efface progression, arsenal et enchantements. Action irréversible.</small></div>
+        <button id="btn-reset-save" class="btn btn-danger btn-sm" type="button">Réinitialiser</button>
+      </div>
+    </div>
+    <div class="panel controls-help">
+      <h3>Commandes</h3>
+      <div class="key-grid">
+        <div><kbd>A</kbd><kbd>D</kbd> / <kbd>←</kbd><kbd>→</kbd></div><span>Se déplacer</span>
+        <div><kbd>Espace</kbd> / <kbd>W</kbd></div><span>Sauter</span>
+        <div><kbd>Maj</kbd> / <kbd>L</kbd></div><span>Dash (invulnérabilité brève)</span>
+        <div><kbd>Souris</kbd> + <kbd>Clic</kbd> / <kbd>F</kbd></div><span>Viser et frapper / tirer / lancer (Carte)</span>
+        <div><kbd>E</kbd></div><span>Prendre, échanger, lâcher</span>
+        <div><kbd>R</kbd> / <kbd>G</kbd></div><span>Lancer l'objet tenu</span>
+        <div><kbd>X</kbd> / <kbd>C</kbd></div><span>Traîner au sol</span>
+        <div><kbd>Échap</kbd> / <kbd>P</kbd></div><span>Pause</span>
+      </div>
+    </div>
+    <p class="muted small-note">Astuce : l'Épée propulsive se maintient avec le bouton principal, la Hache de guerre électrique se charge en le maintenant et foudroie sur un appui court.</p>
+  </div>
+</section>
+
+<!-- ══════════════ OVERLAYS ══════════════ -->
+<div id="overlay-pause" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Pause">
+  <div class="modal pause-modal">
+    <div class="modal-kicker">Expédition en cours</div>
+    <h2>Pause</h2>
+    <p id="pause-sub" class="muted"></p>
+    <div class="modal-actions vertical">
+      <button id="btn-resume" class="btn btn-primary" type="button">Reprendre</button>
+      <button id="btn-pause-restart" class="btn btn-ghost" type="button">Recommencer l'affrontement</button>
+      <button id="btn-pause-quit" class="btn btn-ghost" type="button">Quitter vers la carte</button>
+    </div>
+    <div class="pause-toggles">
+      <button id="btn-pause-sound" class="btn btn-ghost btn-sm" type="button">Son : activé</button>
+      <button id="btn-pause-touch" class="btn btn-ghost btn-sm" type="button">Tactile : avancé</button>
+    </div>
+  </div>
+</div>
+
+<div id="overlay-outcome" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Résultat de l'affrontement">
+  <div id="outcome-modal" class="modal outcome-modal"></div>
+</div>
+
+<!-- ══════════════ CONTRÔLES TACTILES ══════════════ -->
+<div id="touch-controls" aria-hidden="true">
+  <div id="stick-left" class="stick"><div class="stick-knob"></div><span class="stick-label">Déplacer</span></div>
+  <div id="stick-right" class="stick"><div class="stick-knob"></div><span class="stick-label">Viser</span></div>
+  <button class="touch-btn t-primary" data-action="primary" type="button"><b id="touch-primary-label">Action</b><small>Maintenir</small></button>
+  <button class="touch-btn t-jump" data-action="jump" type="button"><b>Saut</b></button>
+  <button class="touch-btn t-dash" data-action="dash" type="button"><b>Dash</b></button>
+  <button class="touch-btn t-interact" data-action="interact" type="button"><b>Prendre</b></button>
+  <button class="touch-btn t-throw" data-action="throw" type="button"><b>Lancer</b></button>
+  <button class="touch-btn t-drag" data-action="drag" type="button"><b>Tirer</b></button>
+  <div id="touch-chips" class="touch-chips hidden">
+    <button id="chip-1" type="button"></button>
+    <button id="chip-2" type="button"></button>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
