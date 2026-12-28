@@ -1,6 +1,6 @@
-// Aetheria — simulation : boucle de jeu, progression, combat, sauvegarde et événements
+// Physicia — simulation : boucle de jeu, exploration libre, combat, sauvegarde et événements
 import {
-  REGIONS, WEAPONS, RARITY, ORIGINAL_IDS, GATE_X, WORLD_WIDTH,
+  REGIONS, WEAPONS, RARITY, ORIGINAL_IDS, WORLD_WIDTH,
   levelHpBonus, regionIndexAt,
 } from './config.js';
 import {
@@ -12,8 +12,10 @@ import { Player } from './player.js';
 import { Enemy, Projectile, Pickup } from './entities.js';
 import { Renderer } from './renderer.js';
 
-const SAVE_KEY = 'aetheria_save_v1';
-const SOUND_KEY = 'aetheria_sound_v1';
+const SAVE_KEY = 'physicia_save_v2';
+const LEGACY_SAVE_KEY = 'aetheria_save_v1';
+const SOUND_KEY = 'physicia_sound_v1';
+const SAVE_VERSION = 2;
 const rand = (a, b) => a + Math.random() * (b - a);
 
 export class Game {
@@ -28,7 +30,7 @@ export class Game {
 
     // Hooks branchés par l'interface
     this.onToast = null; this.onBanner = null; this.onStateChange = null;
-    this.onWeaponChanged = null; this.onRelicsChanged = null; this.onOpenDialogue = null;
+    this.onWeaponChanged = null; this.onOriginalsChanged = null; this.onOpenDialogue = null;
     this.onEnding = null; this.onFrame = null; this.onRegionChanged = null;
 
     try {
@@ -40,7 +42,6 @@ export class Game {
     this.slots = buildSpawnSlots();
     this.state = 'title';
     this.titleT = 0; this.time = 0; this.playTime = 0;
-    this.godMode = false;
     this.resetRuntime(760);
     this.state = 'title';
     this.updateTitle(0);
@@ -77,7 +78,7 @@ export class Game {
     this.openedChests = new Set();
     this.takenPedestals = new Set();
     this.bossDefeated = new Set();
-    this.originalFlags = [false, false, false, false];
+    this.originalFlags = ORIGINAL_IDS.map(() => false);
     this.enemies = []; this.projectiles = []; this.pickups = [];
     this.particles = []; this.floaters = []; this.afterimages = [];
     this.activeBoss = null; this.activeArena = null;
@@ -85,7 +86,6 @@ export class Game {
     this.deathT = 0; this.fade = 0; this.fadeTarget = 0;
     this.hitstop = 0; this.shakeMag = 0; this.shakeT = 0;
     this.time = 0; this.playTime = 0; this.autoT = 0;
-    this.gateAnnounced = false; this.lastGateToast = -99;
     this.nearInteract = null; this.region = regionIndexAt(startX); this.lastRegion = -1;
     this.bossIntroAt = -99; this.comboShow = 0; this.lastCombo = 0;
     this.player = new Player(this, startX);
@@ -106,13 +106,13 @@ export class Game {
     this.fade = 1; this.fadeTarget = 0;
     this.updateCamera(0, true);
     this.updateEnemyPopulation(true);
-    this.syncRelics();
+    this.syncOriginals();
     this.emitWeaponChanged();
     const R = REGIONS[0];
     this.lastRegion = 0; this.region = 0;
-    this.emitBanner(R.nation, R.name);
+    this.emitBanner(R.tag, R.name);
     if (this.onRegionChanged) this.onRegionChanged(0, R);
-    this.emitToast("Vous ne portez rien — pas même une arme. Fouillez, combattez, devenez une légende.", 'info');
+    this.emitToast("Vous ne portez rien — pas même une arme. Les cinq régions de Physicia sont ouvertes : forêt, neige, désert, montagnes et volcan.", 'info');
     this.saveGame();
   }
 
@@ -121,13 +121,74 @@ export class Game {
   }
 
   // ─────────────────────────── Sauvegarde ───────────────────────────
+  migrateSave(d) {
+    if (!d || typeof d !== 'object' || !d.player || typeof d.player !== 'object') return null;
+    const sp = d.player;
+    const rawWeapons = Array.isArray(sp.weapons) ? sp.weapons : [];
+    const weapons = [{ id: 'fists', upg: 0 }];
+    const indexMap = new Map();
+    rawWeapons.forEach((w, i) => {
+      if (!w || w.id === 'fists' || !WEAPONS[w.id] || weapons.some(o => o.id === w.id)) return;
+      indexMap.set(i, weapons.length);
+      weapons.push({ id: w.id, upg: Math.max(0, Math.floor(Number(w.upg) || 0)) });
+    });
+    let equipped = Math.floor(Number(sp.equipped));
+    if (!Number.isFinite(equipped)) equipped = 0;
+    const mappedEquip = indexMap.get(equipped);
+    equipped = mappedEquip !== undefined ? mappedEquip : clamp(equipped, 0, weapons.length - 1);
+
+    const known = (list, ids) => new Set((Array.isArray(list) ? list : []).filter(id => ids.has(id)));
+    const arenaIds = new Set(ARENAS.map(a => a.id));
+    const shrineIds = new Set(SHRINES.map(s => s.id));
+    const chestIds = new Set(CHESTS.map(c => c.id));
+    const bossDefeated = known(d.bossDefeated, arenaIds);
+    const allGuardiansDown = ARENAS.every(a => bossDefeated.has(a.id));
+    const respawn = sp.respawn && Number.isFinite(Number(sp.respawn.x))
+      ? { x: clamp(Number(sp.respawn.x), 60, 63900), y: 0 }
+      : { x: 760, y: 0 };
+    return {
+      v: SAVE_VERSION,
+      savedAt: Number(d.savedAt) || Date.now(),
+      playTime: Math.max(0, Number(d.playTime) || 0),
+      player: {
+        x: clamp(Number.isFinite(Number(sp.x)) ? Number(sp.x) : 760, 80, 63900),
+        level: Math.max(1, Math.floor(Number(sp.level) || 1)),
+        xp: Math.max(0, Number(sp.xp) || 0),
+        hp: Number(sp.hp) || 0,
+        maxHp: Number(sp.maxHp) || 0,
+        stamina: Number(sp.stamina) || 0,
+        shards: Math.max(0, Math.floor(Number(sp.shards) || 0)),
+        potions: Math.max(0, Math.floor(Number(sp.potions ?? 1) || 0)),
+        maxPotions: Math.max(1, Math.floor(Number(sp.maxPotions) || 5)),
+        weapons,
+        equipped,
+        respawn,
+        stats: sp.stats && typeof sp.stats === 'object' ? { ...sp.stats } : {},
+      },
+      shrines: [...known(d.shrines, shrineIds)],
+      openedChests: [...known(d.openedChests, chestIds)],
+      takenPedestals: [...known(d.takenPedestals, arenaIds)],
+      bossDefeated: [...bossDefeated],
+      endingSeen: !!d.endingSeen && allGuardiansDown,
+    };
+  }
+
   readSaveData() {
     try {
-      const raw = localStorage.getItem(SAVE_KEY);
+      let raw = localStorage.getItem(SAVE_KEY);
+      let legacy = false;
+      if (!raw) { raw = localStorage.getItem(LEGACY_SAVE_KEY); legacy = true; }
       if (!raw) return null;
-      const d = JSON.parse(raw);
-      if (!d || d.v !== 1 || !d.player) return null;
-      return d;
+      const parsed = JSON.parse(raw);
+      const data = this.migrateSave(parsed);
+      if (!data) return null;
+      if (legacy || parsed.v !== SAVE_VERSION) {
+        try {
+          // Migration non destructive : la sauvegarde d'origine reste lisible.
+          localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+        } catch { /* stockage indisponible */ }
+      }
+      return data;
     } catch { return null; }
   }
   hasSave() { return !!this.readSaveData(); }
@@ -136,7 +197,7 @@ export class Game {
     try {
       const p = this.player;
       const data = {
-        v: 1, savedAt: Date.now(), playTime: this.playTime,
+        v: SAVE_VERSION, savedAt: Date.now(), playTime: this.playTime,
         player: {
           x: p.x, level: p.level, xp: p.xp, hp: p.hp, maxHp: p.maxHp, stamina: p.stamina,
           shards: p.shards, potions: p.potions, maxPotions: p.maxPotions,
@@ -145,7 +206,7 @@ export class Game {
         },
         shrines: [...this.shrines], openedChests: [...this.openedChests],
         takenPedestals: [...this.takenPedestals], bossDefeated: [...this.bossDefeated],
-        gateAnnounced: this.gateAnnounced, endingSeen: this.endingSeen,
+        endingSeen: this.endingSeen,
       };
       localStorage.setItem(SAVE_KEY, JSON.stringify(data));
       this.lastSaveAt = Date.now();
@@ -195,12 +256,9 @@ export class Game {
     this.openedChests = setOf(d.openedChests);
     this.takenPedestals = setOf(d.takenPedestals);
     this.bossDefeated = setOf(d.bossDefeated);
-    this.gateAnnounced = !!d.gateAnnounced;
     this.endingSeen = !!d.endingSeen;
     this.playTime = Math.max(0, Number(d.playTime) || 0);
 
-    // Sécurité : ne jamais laisser le joueur derrière la porte sans les 4 armes
-    if (px > GATE_X - 70 && p.originalsCount() < 4) { p.x = GATE_X - 90; px = p.x; }
     p.y = groundY(p.x);
     p.initRagdoll();
 
@@ -209,7 +267,7 @@ export class Game {
     this.lastRegion = -1;
     this.updateCamera(0, true);
     this.updateEnemyPopulation(true);
-    this.syncRelics();
+    this.syncOriginals();
     this.emitWeaponChanged();
     this.emitToast('Aventure restaurée.', 'info');
     return true;
@@ -259,7 +317,7 @@ export class Game {
       const first = this.lastRegion === -1;
       this.lastRegion = r; this.region = r;
       const R = REGIONS[r];
-      this.emitBanner(R.nation, R.name);
+      this.emitBanner(R.tag, R.name);
       if (!first) this.audio.play('shrine');
       if (this.onRegionChanged) this.onRegionChanged(r, R);
     }
@@ -279,6 +337,7 @@ export class Game {
 
     this.updateBossArenas();
     this.updateEnemyPopulation();
+    this.maybeTriggerVictory();
 
     for (let i = 0; i < this.enemies.length; i++) {
       const e = this.enemies[i];
@@ -299,9 +358,8 @@ export class Game {
     this.updateCamera(dt);
     this.updateInteract();
     this.updateCombo();
-    this.updateGateFx();
 
-    // Fin de partie (après le boss final)
+    // Fin de partie (après la défaite des cinq gardiens)
     if (this.endingCountdown > 0) {
       this.endingCountdown -= dt;
       if (this.endingCountdown <= 0) {
@@ -317,6 +375,14 @@ export class Game {
 
     this.autoT += dt;
     if (this.autoT >= 12) { this.autoT = 0; this.saveGame(); }
+  }
+
+  maybeTriggerVictory() {
+    if (this.endingSeen || this.endingCountdown > 0) return;
+    if (!ARENAS.every(a => this.bossDefeated.has(a.id))) return;
+    this.endingCountdown = 2.6;
+    this.emitBanner('Physicia est libérée', 'Les cinq gardiens sont vaincus');
+    this.audio.play('victory');
   }
 
   updateDying(dt) {
@@ -405,37 +471,14 @@ export class Game {
     };
   }
 
-  // ─────────────────────────── Porte & reliques ───────────────────────────
+  // ─────────────────────────── Armes originelles & exploration ───────────────────────────
   originalsOwnedCount() { return this.player.originalsCount(); }
-  gateOpen() { return this.player.originalsCount() >= 4; }
-  gateLocked() { return !this.gateOpen(); }
   lavaAt(x) { return lavaAt(x); }
   arenaAtX(x) { return arenaAt(x); }
 
-  syncRelics() {
+  syncOriginals() {
     this.originalFlags = ORIGINAL_IDS.map(id => this.player.hasWeapon(id));
-    if (this.onRelicsChanged) this.onRelicsChanged();
-  }
-
-  onGateBlocked() {
-    if (this.playTime - this.lastGateToast < 3.2) return;
-    this.lastGateToast = this.playTime;
-    const missing = 4 - this.originalsOwnedCount();
-    this.emitToast(`La Porte Céleste est scellée : il manque ${missing} Arme${missing > 1 ? 's' : ''} originelle${missing > 1 ? 's' : ''}.`, 'warn');
-    this.audio.play('click');
-    this.burst(GATE_X - 60, groundY(GATE_X) - 220, '#c79bff', 14, 120, 0.5);
-  }
-
-  updateGateFx() {
-    const locked = this.gateLocked();
-    const p = this.player;
-    if (locked && p.x > GATE_X - 140 && Math.random() < 0.22) {
-      this.particles.push({
-        kind: 'dot', x: GATE_X - 40 + rand(-26, 26), y: groundY(GATE_X) - rand(80, 360),
-        vx: rand(-14, 14), vy: rand(-60, -20), gravity: 0, drag: 0.01,
-        size: rand(1.4, 3), color: '#c79bff', life: 0.9, maxLife: 0.9, shrink: true, glow: true,
-      });
-    }
+    if (this.onOriginalsChanged) this.onOriginalsChanged();
   }
 
   // ─────────────────────────── Population de monstres ───────────────────────────
@@ -563,10 +606,6 @@ export class Game {
       const w = WEAPONS[a.weapon];
       consider({ kind: 'pedestal', id: a.id, ref: a, x: px, py: gy - 188, prompt: `Prendre ${w.name}` }, Math.abs(p.x - px), 92);
     }
-    if (this.gateLocked()) {
-      const d = Math.abs(p.x - (GATE_X - 50));
-      consider({ kind: 'gate', id: 'gate', x: GATE_X - 10, py: groundY(GATE_X) - 160, prompt: 'Examiner la Porte Céleste' }, d, 260);
-    }
     this.nearInteract = best;
   }
 
@@ -580,10 +619,6 @@ export class Game {
     else if (it.kind === 'npc') {
       this.audio.play('click');
       if (this.onOpenDialogue) this.onOpenDialogue(it.ref);
-    } else if (it.kind === 'gate') {
-      const missing = 4 - this.originalsOwnedCount();
-      this.emitToast(`La Porte Céleste exige les 4 Armes originelles. Il vous en manque ${missing}.`, 'warn');
-      this.audio.play('click');
     }
   }
 
@@ -632,7 +667,7 @@ export class Game {
     } else {
       this.emitToast('Coffre ouvert.', 'loot');
     }
-    this.syncRelics();
+    this.syncOriginals();
     this.saveGame();
   }
 
@@ -644,7 +679,7 @@ export class Game {
     const healed = Math.max(0, p.maxHp - p.hp);
     p.hp = p.maxHp; p.stamina = 100; p.potions = p.maxPotions;
     p.stunT = 0; p.invuln = Math.max(p.invuln, 0.8);
-    this.audio.play(first ? 'relic' : 'shrine');
+    this.audio.play(first ? 'origin' : 'shrine');
     this.emitShock(s.x, gy, 130, '#8fe6ff');
     for (let i = 0; i < 22; i++) {
       this.particles.push({
@@ -669,7 +704,7 @@ export class Game {
     const px = a.x + 260, gy = groundY(px);
     const isNew = this.player.addWeapon(a.weapon);
     this.takenPedestals.add(a.id);
-    this.audio.play('relic');
+    this.audio.play('origin');
     this.shake(10);
     this.emitShock(px, gy, 200, w.glow || w.col);
     this.burst(px, gy - 110, w.glow || w.col, 46, 300, 1.1);
@@ -681,14 +716,13 @@ export class Game {
       });
     }
     this.emitBanner('Arme originelle obtenue', w.name);
-    this.emitToast(`${w.name} — ${w.desc}`, 'relic');
+    this.emitToast(`${w.name} — ${w.desc}`, 'origin');
     this.floatText(px, gy - 160, w.name, RARITY[w.rarity].color, 1.7, 23);
-    this.syncRelics();
+    this.syncOriginals();
     this.emitWeaponChanged();
-    if (isNew && this.originalsOwnedCount() >= 4 && !this.gateAnnounced) {
-      this.gateAnnounced = true;
-      this.audio.play('gate');
-      this.emitToast("Les quatre Armes originelles sont réunies ! La Porte Céleste, à l'est des montagnes, est désormais ouverte.", 'relic');
+    if (isNew && this.originalsOwnedCount() >= ORIGINAL_IDS.length) {
+      this.audio.play('levelup');
+      this.emitToast("Les cinq Armes originelles sont réunies ! Les gardiens de Physicia n'ont plus rien à vous opposer.", 'origin');
     }
     this.saveGame();
   }
@@ -967,22 +1001,16 @@ export class Game {
       p.heal(p.maxHp); p.potions = p.maxPotions;
       this.floatText(e.x, e.hitY - 40, `+${xp} XP`, '#ffe07a', 1.4, 18);
       p.gainXp(xp, this);
-      this.audio.play('relic');
+      this.audio.play('origin');
       this.saveGame();
 
       if (a.weapon) {
         const w = WEAPONS[a.weapon];
         this.emitBanner('Gardien vaincu', def.name);
-        this.emitToast(`${def.name} est tombé ! L'autel de ${w.name} s'éveille à l'est de l'arène.`, 'relic');
-      } else {
-        // Le Souverain des Dieux : récompense ultime et déclenchement de la fin
-        const isNew = p.addWeapon('divine_blade');
-        this.emitBanner('Le Royaume est libre', def.name);
-        this.emitToast(isNew ? 'La Lame du Panthéon rejoint votre arsenal !' : 'Le Souverain des Dieux est vaincu.', 'relic');
-        this.emitWeaponChanged();
-        this.syncRelics();
-        this.endingCountdown = 2.6;
+        this.emitToast(`${def.name} est tombé ! L'autel de ${w.name} s'éveille à l'est de l'arène.`, 'origin');
       }
+      // Victoire : les cinq gardiens de Physicia sont vaincus, dans n'importe quel ordre.
+      this.maybeTriggerVictory();
     } else {
       this.audio.play('die');
       this.floatText(e.x, e.y - e.h - 22, `+${xp} XP`, '#ffe07a', 1.0, 14);

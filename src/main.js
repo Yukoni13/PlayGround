@@ -1,10 +1,10 @@
-// Aetheria — point d'entrée : interface, HUD, menus, dialogues et boucle de jeu
+// Physicia — point d'entrée : interface, HUD, menus, dialogues et boucle de jeu
 import { Game } from './game.js';
-import { REGIONS, WEAPONS, BOSSES, RARITY, ORIGINAL_IDS, NPC_DIALOGS, WORLD_WIDTH } from './config.js';
+import { REGIONS, WEAPONS, RARITY, ORIGINAL_IDS, NPC_DIALOGS } from './config.js';
 import { ARENAS, regionIndexAt } from './world.js';
 
 const $ = (id) => document.getElementById(id);
-const SOUND_KEY = 'aetheria_sound_v1';
+const SOUND_KEY = 'physicia_sound_v1';
 
 const canvas = $('game-canvas');
 const game = new Game(canvas);
@@ -49,7 +49,7 @@ function fmtTime(sec) {
 }
 
 const TOAST_ICON = {
-  info: '✦', loot: '🎁', relic: '✦', boss: '☠', level: '★', warn: '⚠', save: '💾',
+  info: '✦', loot: '🎁', origin: '✦', boss: '☠', level: '★', warn: '⚠', save: '💾',
 };
 
 let lastToastAt = 0;
@@ -132,36 +132,39 @@ function updateWeaponCard(w) {
   lastWeaponId = w.id;
 }
 
-function updateRelics() {
+function updateOriginals() {
   const p = game.player;
   let n = 0;
-  document.querySelectorAll('.relic-pip').forEach((pip, i) => {
+  document.querySelectorAll('.origin-pip').forEach((pip, i) => {
     const has = p.hasWeapon(ORIGINAL_IDS[i]);
     pip.classList.toggle('done', has);
     if (has) n++;
   });
-  el.origCount.textContent = `${n} / 4`;
-  el.origCount.classList.toggle('complete', n >= 4);
+  const total = ORIGINAL_IDS.length;
+  el.origCount.textContent = `${n} / ${total}`;
+  el.origCount.classList.toggle('complete', n >= total);
 }
 
 function computeObjective() {
   const p = game.player;
-  const count = ORIGINAL_IDS.filter(id => p.hasWeapon(id)).length;
-  if (count < 4) {
-    for (let i = 0; i < 4; i++) {
-      const a = ARENAS[i];
-      const w = WEAPONS[a.weapon];
-      if (!a.weapon || p.hasWeapon(a.weapon)) continue;
-      const R = REGIONS[a.region];
-      if (game.bossDefeated.has(a.id)) return `Récupérez ${w.name} sur l'autel de ${a.name}, au ${R.name}.`;
-      return `Vainquez ${BOSSES[a.boss].name} dans ${R.name} pour obtenir ${w.name}.`;
-    }
-    return `Réunissez les 4 Armes originelles (${count}/4).`;
+  const total = ARENAS.length;
+  const down = ARENAS.filter(a => game.bossDefeated.has(a.id)).length;
+  if (down >= total) {
+    return 'Les cinq gardiens sont vaincus : Physicia est libérée. Explorez les cinq régions à votre guise.';
   }
-  if (!game.bossDefeated.has('a_gods')) {
-    return 'La Porte Céleste est ouverte : traversez-la et terrassez le Souverain des Dieux.';
+  // Autel prêt : proposer le plus proche, sans imposer d'ordre entre les régions.
+  let ready = null, readyDist = Infinity;
+  for (const a of ARENAS) {
+    if (!a.weapon || game.takenPedestals.has(a.id) || !game.bossDefeated.has(a.id) || p.hasWeapon(a.weapon)) continue;
+    const d = Math.abs(p.x - (a.x + 260));
+    if (d < readyDist) { readyDist = d; ready = a; }
   }
-  return 'Le Royaume des Dieux est libéré. Explorez Aetheria à votre guise.';
+  if (ready) {
+    const w = WEAPONS[ready.weapon];
+    return `Récupérez ${w.name} sur l'autel de ${ready.name}, en ${REGIONS[ready.region].name}.`;
+  }
+  const originals = ORIGINAL_IDS.filter(id => p.hasWeapon(id)).length;
+  return `Explorez librement les cinq régions et défiez leurs gardiens (${down}/${total}) : aucune porte, aucun ordre imposé. Armes originelles : ${originals}/${ORIGINAL_IDS.length}.`;
 }
 
 let minimapT = 0, slowT = 0;
@@ -234,9 +237,9 @@ function refreshPause() {
   const p = game.player;
   const owned = ORIGINAL_IDS.filter(id => p.hasWeapon(id)).length;
   const rows = [
-    ['Région', REGIONS[game.region].name],
+    ['Région', REGIONS[regionIndexAt(p.x)].name],
     ['Niveau', String(p.level)],
-    ['Armes originelles', `${owned} / 4`],
+    ['Armes originelles', `${owned} / ${ORIGINAL_IDS.length}`],
     ['Temps de jeu', fmtTime(game.playTime)],
     ['Monstres vaincus', String(p.stats.kills || 0)],
     ['Éclats d\'éther', String(p.shards)],
@@ -260,7 +263,7 @@ function refreshTitle() {
     const owned = Array.isArray(d.player.weapons)
       ? d.player.weapons.filter(w => ORIGINAL_IDS.includes(w.id)).length : 0;
     const when = d.savedAt ? new Date(d.savedAt).toLocaleDateString('fr-FR') : '';
-    el.saveInfo.textContent = `Sauvegarde : niveau ${d.player.level || 1} · ${owned}/4 armes originelles · ${fmtTime(d.playTime)}${when ? ' · ' + when : ''}`;
+    el.saveInfo.textContent = `Sauvegarde : niveau ${d.player.level || 1} · ${owned}/${ORIGINAL_IDS.length} armes originelles · ${fmtTime(d.playTime)}${when ? ' · ' + when : ''}`;
   } else {
     el.saveInfo.textContent = 'Aucune sauvegarde — commencez une nouvelle aventure.';
   }
@@ -413,7 +416,7 @@ game.onToast = showToast;
 game.onBanner = showBanner;
 game.onStateChange = handleStateChange;
 game.onWeaponChanged = (w) => updateWeaponCard(w);
-game.onRelicsChanged = updateRelics;
+game.onOriginalsChanged = updateOriginals;
 game.onOpenDialogue = openDialogue;
 game.onEnding = showEnding;
 game.onRegionChanged = (idx, R) => {
@@ -491,6 +494,6 @@ if (el.titleSound) {
 syncSoundUI();
 refreshTitle();
 updateWeaponCard(game.player.currentWeapon());
-updateRelics();
+updateOriginals();
 handleStateChange(game.state);
 game.start();
