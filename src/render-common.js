@@ -1,5 +1,5 @@
 // Utilitaires de rendu : couleurs, palette par région, ciel, parallaxe, météo
-import { REGIONS, GATE_X } from './config.js';
+import { REGIONS } from './config.js';
 import { clamp, lerp, smooth, hash, hash2, fbm, groundY, regionIndexAt } from './world.js';
 
 export const TAU = Math.PI * 2;
@@ -113,7 +113,7 @@ export function drawSky(ctx, w, h, pal, cam, time) {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
 
-  // Étoiles (volcan, dieux)
+  // Étoiles (désert au crépuscule, volcan)
   const starW = (pal.weights.find(e => e[0] === 2)?.[1] || 0) + (pal.weights.find(e => e[0] === 4)?.[1] || 0);
   if (starW > 0.02) {
     ctx.save();
@@ -163,12 +163,12 @@ export function drawSky(ctx, w, h, pal, cam, time) {
   ctx.restore();
 
   // Rochers volcaniques lointains
-  const volW = pal.weights.find(e => e[0] === 2)?.[1] || 0;
+  const volW = pal.weights.find(e => e[0] === 4)?.[1] || 0;
   if (volW > 0.02) drawVolcanoSilhouette(ctx, w, h, cam, pal, volW, time);
 
-  // Îles flottantes & rayons divins
-  const godW = pal.weights.find(e => e[0] === 4)?.[1] || 0;
-  if (godW > 0.02) drawGodsSky(ctx, w, h, cam, pal, godW, time);
+  // Dunes, pyramides et brume chaude du désert
+  const desertW = pal.weights.find(e => e[0] === 2)?.[1] || 0;
+  if (desertW > 0.02) drawDesertSky(ctx, w, h, cam, pal, desertW, time);
 }
 
 function drawVolcanoSilhouette(ctx, w, h, cam, pal, alpha, time) {
@@ -203,55 +203,45 @@ function drawVolcanoSilhouette(ctx, w, h, cam, pal, alpha, time) {
   ctx.restore();
 }
 
-function drawGodsSky(ctx, w, h, cam, pal, alpha, time) {
+function drawDesertSky(ctx, w, h, cam, pal, alpha, time) {
   ctx.save();
   ctx.globalAlpha = alpha;
-  // rayons
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  const sx = w * 0.5, sy = h * 0.28;
-  for (let i = 0; i < 9; i++) {
-    const a = -Math.PI * 0.5 + (i - 4) * 0.21 + Math.sin(time * 0.2 + i) * 0.04;
-    const len = h * 1.3;
-    const rg = ctx.createLinearGradient(sx, sy, sx + Math.cos(a) * len, sy + Math.sin(a) * len);
-    rg.addColorStop(0, 'rgba(255,230,160,0.3)');
-    rg.addColorStop(1, 'rgba(255,230,160,0)');
-    ctx.fillStyle = rg;
-    ctx.beginPath();
-    ctx.moveTo(sx, sy);
-    ctx.lineTo(sx + Math.cos(a - 0.035) * len, sy + Math.sin(a - 0.035) * len);
-    ctx.lineTo(sx + Math.cos(a + 0.035) * len, sy + Math.sin(a + 0.035) * len);
-    ctx.closePath(); ctx.fill();
-  }
-  ctx.restore();
+  // brume de chaleur à l'horizon
+  const hz = ctx.createLinearGradient(0, h * 0.4, 0, h * 0.78);
+  hz.addColorStop(0, 'rgba(255,225,160,0)');
+  hz.addColorStop(1, 'rgba(255,225,160,0.28)');
+  ctx.fillStyle = hz;
+  ctx.fillRect(0, h * 0.4, w, h * 0.38);
 
-  // Îles flottantes
-  const par = 0.2;
-  for (let i = 0; i < 6; i++) {
-    const span = w + 900;
-    const ix = (((i * 431 - cam.x * par + time * 5) % span) + span) % span - 450;
-    const iy = h * (0.16 + 0.1 * ((i * 2) % 4)) + Math.sin(time * 0.5 + i) * 8;
-    const iw = 70 + (i % 3) * 42;
-    ctx.save();
-    ctx.translate(ix, iy);
-    // ombre dessous
-    ctx.fillStyle = 'rgba(60,40,120,0.55)';
-    poly(ctx, [[-iw, 2], [iw, 2], [iw * 0.5, 22], [iw * 0.1, 46 + (i % 2) * 16], [-iw * 0.35, 30], [-iw * 0.75, 18]]);
-    ctx.fill();
-    ctx.fillStyle = '#8f74d6';
-    poly(ctx, [[-iw * 0.8, 2], [iw * 0.85, 2], [iw * 0.45, 16], [-iw * 0.1, 24], [-iw * 0.5, 14]]);
-    ctx.fill();
-    // dessus doré
-    ctx.fillStyle = '#ffe2a0';
-    ctx.beginPath(); ctx.ellipse(0, 0, iw, 9, 0, 0, TAU); ctx.fill();
-    // colonne / arbre
-    ctx.fillStyle = '#fff3d0';
-    ctx.fillRect(-4, -34, 8, 34);
-    ctx.fillStyle = '#ffd479';
-    ctx.beginPath(); ctx.arc(0, -42, 19, 0, TAU); ctx.fill();
-    ctx.fillStyle = 'rgba(255,255,255,0.65)';
-    ctx.beginPath(); ctx.arc(-6, -47, 9, 0, TAU); ctx.fill();
-    ctx.restore();
+  // pyramides et mesas lointaines
+  const par = 0.12;
+  for (let k = 0; k < 2; k++) {
+    const span = 1600;
+    const ox = -(((cam.x * par + k * 740) % span) + span) % span;
+    for (let n = 0; n < 3; n++) {
+      const bx = ox + n * span * 0.85 + 240;
+      const by = h * (0.59 + k * 0.03);
+      const bw = 190 - k * 40, bh = 112 - k * 24;
+      if (bx + bw < -100 || bx - bw > w + 100) continue;
+      ctx.fillStyle = k === 0 ? css(mix(pal.rgb.far, pal.rgb.skyMid, 0.35)) : css(mix(pal.rgb.mid, pal.rgb.skyMid, 0.2));
+      poly(ctx, [[bx - bw, by], [bx - bw * 0.12, by - bh], [bx + bw * 0.12, by - bh], [bx + bw, by]]);
+      ctx.fill();
+      // strates de pierre
+      ctx.strokeStyle = 'rgba(120,70,30,0.25)'; ctx.lineWidth = 1.5;
+      for (let s = 1; s <= 3; s++) {
+        const yy = by - bh + (bh * s) / 4, hw = bw * (s / 4);
+        ctx.beginPath(); ctx.moveTo(bx - hw, yy); ctx.lineTo(bx + hw, yy); ctx.stroke();
+      }
+    }
+  }
+
+  // poussière dorée en suspension
+  ctx.globalCompositeOperation = 'lighter';
+  for (let i = 0; i < 18; i++) {
+    const xx = ((i * 173 + time * 12 - cam.x * 0.08) % (w + 120) + w + 120) % (w + 120) - 60;
+    const yy = h * (0.3 + ((i * 37) % 50) / 100) + Math.sin(time * 0.7 + i) * 8;
+    ctx.fillStyle = 'rgba(255,230,170,0.25)';
+    ctx.beginPath(); ctx.arc(xx, yy, 1.5 + (i % 3) * 0.7, 0, TAU); ctx.fill();
   }
   ctx.restore();
 }
@@ -339,7 +329,40 @@ export function drawWeather(ctx, w, h, pal, cam, time) {
         ctx.beginPath(); ctx.arc(x, y, r2, 0, TAU); ctx.fill();
       }
     } else if (r === 2) {
-      // braises montantes + cendres
+      // sable et poussière du désert
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 42; i++) {
+        const layer = 0.4 + hash(i * 2.3) * 0.8;
+        const x = wrap(hash(i * 4.1) * (w + 160) + Math.sin(time * 0.8 + i * 2.3) * 34 - sp * layer * 1.4, w + 160) - 80;
+        const y = h * (0.25 + hash(i * 8.9) * 0.7) + Math.sin(time * 1.3 + i) * 10;
+        ctx.fillStyle = `rgba(255,${205 + Math.floor(hash(i) * 35)},${130 + Math.floor(hash(i) * 40)},${0.18 + layer * 0.32})`;
+        ctx.shadowColor = '#ffd479'; ctx.shadowBlur = 6;
+        ctx.beginPath(); ctx.arc(x, y, 0.9 + layer * 1.4, 0, TAU); ctx.fill();
+      }
+      ctx.shadowBlur = 0;
+      ctx.globalCompositeOperation = 'source-over';
+      for (let i = 0; i < 16; i++) {
+        const layer = 0.5 + hash(i * 2.9);
+        const x = wrap(hash(i * 3.3) * (w + 220) + time * (60 + layer * 70) - sp * layer, w + 220) - 110;
+        const y = h * (0.36 + hash(i * 7.1) * 0.5) + Math.sin(time * 1.6 + i) * 8;
+        ctx.strokeStyle = `rgba(255,225,170,${0.12 + layer * 0.16})`;
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 28 - layer * 22, y + 4); ctx.stroke();
+      }
+    } else if (r === 3) {
+      // feuilles / traînées de vent
+      for (let i = 0; i < 26; i++) {
+        const layer = 0.5 + hash(i * 2.9);
+        const x = wrap(hash(i * 3.3) * (w + 200) + time * (70 + layer * 80) - sp * layer, w + 200) - 100;
+        const y = h * (0.18 + hash(i * 7.1) * 0.62) + Math.sin(time * 2 + i) * 18;
+        ctx.strokeStyle = `rgba(255,225,180,${0.22 + layer * 0.25})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 16 - layer * 16, y + 5); ctx.stroke();
+        ctx.fillStyle = `rgba(255,190,120,${0.35 + layer * 0.3})`;
+        ctx.beginPath(); ctx.ellipse(x, y, 3.2, 1.6, 0.4, 0, TAU); ctx.fill();
+      }
+    } else {
+      // braises montantes + cendres du volcan
       ctx.globalCompositeOperation = 'lighter';
       for (let i = 0; i < 46; i++) {
         const layer = 0.4 + hash(i * 2.3);
@@ -356,30 +379,6 @@ export function drawWeather(ctx, w, h, pal, cam, time) {
         const y = (hash(i * 9.7) * h + time * 14) % h;
         ctx.fillStyle = 'rgba(60,45,45,0.45)';
         ctx.beginPath(); ctx.arc(x, y, 1.2 + hash(i) * 1.6, 0, TAU); ctx.fill();
-      }
-    } else if (r === 3) {
-      // feuilles / traînées de vent
-      for (let i = 0; i < 26; i++) {
-        const layer = 0.5 + hash(i * 2.9);
-        const x = wrap(hash(i * 3.3) * (w + 200) + time * (70 + layer * 80) - sp * layer, w + 200) - 100;
-        const y = h * (0.18 + hash(i * 7.1) * 0.62) + Math.sin(time * 2 + i) * 18;
-        ctx.strokeStyle = `rgba(255,225,180,${0.22 + layer * 0.25})`;
-        ctx.lineWidth = 1.4;
-        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 16 - layer * 16, y + 5); ctx.stroke();
-        ctx.fillStyle = `rgba(255,190,120,${0.35 + layer * 0.3})`;
-        ctx.beginPath(); ctx.ellipse(x, y, 3.2, 1.6, 0.4, 0, TAU); ctx.fill();
-      }
-    } else {
-      // particules dorées
-      ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 44; i++) {
-        const layer = 0.3 + hash(i * 2.7) * 0.9;
-        const x = wrap(hash(i * 5.3) * (w + 100) + Math.sin(time * 0.5 + i * 1.3) * 36 - sp * layer * 0.4, w + 100) - 50;
-        const y = h - ((hash(i * 7.9) * (h + 120) + time * (12 + layer * 36)) % (h + 120));
-        const a = 0.25 + 0.6 * Math.abs(Math.sin(time * 1.3 + i * 2.1));
-        ctx.fillStyle = `rgba(255,226,150,${a})`;
-        ctx.shadowColor = '#ffe08a'; ctx.shadowBlur = 9;
-        ctx.beginPath(); ctx.arc(x, y, 1.2 + layer * 2, 0, TAU); ctx.fill();
       }
     }
     ctx.restore();

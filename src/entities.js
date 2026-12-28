@@ -2,7 +2,7 @@
 import { MONSTERS, BOSSES, REGION_MONSTERS, GRAVITY } from './config.js';
 import { clamp, lerp, groundY, regionIndexAt } from './world.js';
 
-const PROJ_SPEED = { seed: 330, ice: 390, fire: 360, rock: 400, light: 380, wind: 370 };
+const PROJ_SPEED = { seed: 330, ice: 390, fire: 360, rock: 400, light: 380, wind: 370, sand: 350 };
 
 export class Enemy {
   static _uid = 0;
@@ -31,7 +31,7 @@ export class Enemy {
     this.h = def.h * (this.elite && !this.boss ? 1.18 : 1);
     this.hitR = this.w * (this.boss ? 0.4 : 0.46);
     this.fly = !!def.flying;
-    this.hover = this.boss ? (kind === 'god_king' ? 100 : 125) : (this.kind === 'harpy' ? 105 : 125);
+    this.hover = this.boss ? 125 : (this.kind === 'harpy' ? 105 : 125);
     this.homeX = x;
     this.x = x;
     this.y = this.fly ? groundY(x) - this.hover : groundY(x);
@@ -58,7 +58,7 @@ export class Enemy {
     this.hp -= dmg;
     this.flash = 0.12;
     if (!this.boss) this.aggro = true;
-    const mass = this.boss ? (this.kind === 'god_king' ? 9 : 7) : this.elite ? 1.9 : Math.max(0.75, this.maxHp / 48);
+    const mass = this.boss ? 7 : this.elite ? 1.9 : Math.max(0.75, this.maxHp / 48);
     const k = kb / mass;
     const damp = this.boss && (this.state === 'windup' || this.state === 'attack') ? 0.25 : 1;
     this.vx += dirX * k * damp * (this.fly ? 1.25 : 1);
@@ -329,7 +329,7 @@ export class Enemy {
 
     switch (this.state) {
       case 'chase': {
-        const desired = this.fly ? (this.kind === 'god_king' ? 230 : 210) : 150;
+        const desired = this.fly ? 210 : 150;
         if (adx > desired) this.vx = lerp(this.vx, dir * speed, 0.07);
         else this.vx = lerp(this.vx, 0, 0.12);
         if (this.moveCd <= 0) this.chooseBossMove(adx, game);
@@ -395,8 +395,9 @@ export class Enemy {
     else if (k === 'ice_colossus') pool = adx < 240 ? ['slam', 'slam', 'fan'] : ['charge', 'fan', 'charge'];
     else if (k === 'ash_dragon') pool = adx < 280 ? ['slam', 'dive', 'dive'] : ['fan', 'dive', 'fan'];
     else if (k === 'mountain_titan') pool = adx < 260 ? ['slam', 'slam', 'fan'] : ['fan', 'charge', 'fan'];
+    else if (k === 'dune_pharaoh') pool = adx < 230 ? ['slam', 'teleport', 'fan'] : ['fan', 'teleport', 'charge', 'fan'];
     else pool = adx < 230 ? ['slam', 'teleport', 'fan'] : ['fan', 'teleport', 'charge', 'fan'];
-    if (this.phase === 2 && !this.summoned && k === 'god_king') pool = ['summon', ...pool];
+    if (this.phase === 2 && !this.summoned && k === 'dune_pharaoh') pool = ['summon', ...pool];
     this.curMove = pool[Math.floor(Math.random() * pool.length)];
     const windups = { slam: 0.62, fan: 0.46, charge: 0.52, dive: 0.42, teleport: 0.34, summon: 0.6 };
     this.moveT = windups[this.curMove] * (this.phase === 2 ? 0.82 : 1);
@@ -457,8 +458,8 @@ export class Enemy {
         shootFan(enraged ? 4 : 3, 0.9, 'rock');
       } else if (k === 'ash_dragon') {
         shootFan(enraged ? 7 : 5, 1.0, 'fire');
-      } else if (k === 'god_king') {
-        shootFan(enraged ? 10 : 6, Math.PI * 2, 'light', true);
+      } else if (k === 'dune_pharaoh') {
+        shootFan(enraged ? 9 : 6, Math.PI * 2, 'sand', true);
       }
     } else if (m === 'fan') {
       this.state = 'recover'; this.moveT = 0.38; this.vx = 0;
@@ -466,7 +467,8 @@ export class Enemy {
       else if (k === 'ice_colossus') shootFan(enraged ? 7 : 5, 0.95, 'ice');
       else if (k === 'ash_dragon') shootFan(enraged ? 9 : 7, 1.05, 'fire');
       else if (k === 'mountain_titan') shootFan(enraged ? 4 : 3, 0.7, 'rock');
-      else shootFan(enraged ? 10 : 6, enraged ? Math.PI * 2 : 1.0, 'light', enraged);
+      else if (k === 'dune_pharaoh') shootFan(enraged ? 8 : 5, 0.95, 'sand');
+      else shootFan(enraged ? 8 : 5, 0.95, 'sand');
     } else if (m === 'charge') {
       this.state = 'attack'; this.moveT = 0.55;
       this.attackDir = Math.sign(p.x - this.x) || dir;
@@ -490,15 +492,16 @@ export class Enemy {
       this.state = 'recover'; this.moveT = 0.42; this.vx = 0;
       const n = enraged ? 9 : 6;
       const sy = this.y - this.h * 0.55;
+      const projKind = k === 'dune_pharaoh' ? 'sand' : 'light';
       for (let i = 0; i < n; i++) {
         const a = (i / n) * Math.PI * 2 + this.t;
-        game.spawnProjectile('light', this.x, sy, Math.cos(a) * 350, Math.sin(a) * 350, this.dmg * 0.68, 0, this);
+        game.spawnProjectile(projKind, this.x, sy, Math.cos(a) * 350, Math.sin(a) * 350, this.dmg * 0.68, 0, this);
       }
       game.audio.play('shoot');
     } else if (m === 'summon') {
       this.summoned = true;
       this.state = 'recover'; this.moveT = 0.5; this.vx = 0;
-      const kinds = ['fallen_seraph', 'oracle'];
+      const kinds = k === 'dune_pharaoh' ? ['mummy', 'sand_wraith'] : ['mummy', 'sand_wraith'];
       for (let i = 0; i < 2; i++) {
         const sx = clamp(this.x + (i ? 140 : -140), this.arena.x - this.arena.hw + 90, this.arena.x + this.arena.hw - 90);
         game.spawnMinion(kinds[i], sx, 11, this.arena);
@@ -516,7 +519,7 @@ export class Projectile {
     this.uid = ++Projectile._uid;
     this.kind = kind; this.x = x; this.y = y; this.vx = vx; this.vy = vy;
     this.dmg = dmg; this.gravity = gravity;
-    this.r = kind === 'rock' ? 15 : kind === 'seed' ? 9 : kind === 'fire' ? 13 : kind === 'ice' ? 10 : 11;
+    this.r = kind === 'rock' ? 15 : kind === 'seed' ? 9 : kind === 'fire' ? 13 : kind === 'ice' ? 10 : kind === 'sand' ? 11 : 11;
     this.life = 3.4; this.t = 0; this.owner = owner; this.dead = false;
     this.groundHit = true;
   }
@@ -553,7 +556,7 @@ export class Projectile {
   }
 }
 export const PROJ_COLORS = {
-  seed: '#9ee06a', ice: '#bfe9ff', fire: '#ff8a3d', rock: '#b0a594', light: '#ffe07a', wind: '#a7e6f0',
+  seed: '#9ee06a', ice: '#bfe9ff', fire: '#ff8a3d', rock: '#b0a594', light: '#ffe07a', wind: '#a7e6f0', sand: '#e8b25c',
 };
 
 // ─────────────────────────── PICKUPS ───────────────────────────

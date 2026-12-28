@@ -66,9 +66,8 @@ export class AudioFX {
       case 'shard': this.tone(1180, 0.07, 'sine', 0.12, 1560); break;
       case 'chest': this.tone(392, 0.12, 'triangle', 0.24); this.tone(523, 0.12, 'triangle', 0.24, null, 0.1); this.tone(784, 0.28, 'triangle', 0.26, null, 0.2); break;
       case 'levelup': [392, 523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.26, 'triangle', 0.26, null, i * 0.09)); break;
-      case 'relic': [262, 330, 392, 523, 659, 784].forEach((f, i) => this.tone(f, 0.5, 'sine', 0.3, null, i * 0.11)); this.noise(0.8, 0.12, 3200, 0.6); break;
+      case 'origin': [262, 330, 392, 523, 659, 784].forEach((f, i) => this.tone(f, 0.5, 'sine', 0.3, null, i * 0.11)); this.noise(0.8, 0.12, 3200, 0.6); break;
       case 'shrine': [523, 659, 784].forEach((f, i) => this.tone(f, 0.4, 'sine', 0.2, null, i * 0.1)); break;
-      case 'gate': this.tone(110, 1.2, 'sawtooth', 0.24, 220); this.noise(1.0, 0.26, 300, 0.5); break;
       case 'boss': this.tone(72, 0.9, 'sawtooth', 0.4, 40); this.noise(0.7, 0.35, 180, 0.6); break;
       case 'die': this.tone(200, 0.5, 'sawtooth', 0.3, 50); break;
       case 'shoot': this.tone(520, 0.14, 'square', 0.12, 220); break;

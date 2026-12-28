@@ -1,5 +1,5 @@
 // Joueur : corps ragdoll (PBD) avec bras contrôlé à la souris
-import { PLAYER_BASE, WEAPONS, GRAVITY, GATE_X, levelHpBonus, levelDamageBonus, ORIGINAL_IDS } from './config.js';
+import { PLAYER_BASE, WEAPONS, GRAVITY, levelHpBonus, levelDamageBonus, ORIGINAL_IDS } from './config.js';
 import { clamp, lerp, smooth, groundY, regionIndexAt } from './world.js';
 
 export const PELVIS = 0, CHEST = 1, HEAD = 2, ELBOW_R = 3, HAND_R = 4, ELBOW_L = 5, HAND_L = 6, KNEE_L = 7, FOOT_L = 8, KNEE_R = 9, FOOT_R = 10;
@@ -105,7 +105,7 @@ export class Player {
 
   // ─────────────────────────── Dégâts ───────────────────────────
   takeDamage(amount, dirX, game, cause = 'hit') {
-    if (this.invuln > 0 || game.state !== 'playing' || game.godMode) return false;
+    if (this.invuln > 0 || game.state !== 'playing') return false;
     amount = Math.max(1, Math.round(amount));
     this.hp -= amount;
     this.invuln = 0.62;
@@ -241,16 +241,13 @@ export class Player {
       this.vy += GRAVITY * 1.25 * dt;
     }
 
-    // Intégration du root
+    // Intégration du root — les cinq régions sont libres d'accès, sans verrou.
     this.x += this.vx * dt;
-    const gateLocked = game.gateLocked();
-    const minX = 46, maxX = (game.state && this.x > GATE_X && gateLocked) ? GATE_X - 46 : 99999;
-    const rightLimit = gateLocked ? GATE_X - 46 : 64300;
+    const minX = 46, rightLimit = 64300;
     if (this.x < minX) { this.x = minX; if (this.vx < 0) this.vx = 0; }
     if (this.x > rightLimit) {
       this.x = rightLimit;
       if (this.vx > 0) this.vx = 0;
-      if (gateLocked) game.onGateBlocked && game.onGateBlocked();
     }
 
     if (this.onGround) {
