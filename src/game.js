@@ -1,337 +1,992 @@
-// PHYSICIA — simulation, combat physique, IA, progression.
+// Aetheria — simulation : boucle de jeu, progression, combat, sauvegarde et événements
 import {
-  V, clamp, wrapAngle, angleDelta, approachAngle, mulberry32, World, Body, collide, TAU,
-} from './physics.js';
+  REGIONS, WEAPONS, RARITY, ORIGINAL_IDS, GATE_X, WORLD_WIDTH,
+  levelHpBonus, regionIndexAt,
+} from './config.js';
 import {
-  WEAPONS, WEAPON_BY_ID, MONSTERS, MONSTER_BY_ID, ZONES, ZONE_BY_ID, PROP_DEFS, BONUS_DEFS, BONUS_KEYS,
-  ENCHANT_DEFS, ENCHANT_KEYS, enchantCompatible, PROGRESSION, statFromEffort, maxHpFor, weightTierOf, TIERS, HANDLINGS,
-} from './data.js';
-import { AudioSys } from './audio.js';
+  clamp, lerp, groundY, buildSpawnSlots, SHRINES, NPCS, CHESTS, ARENAS, arenaAt, lavaAt,
+} from './world.js';
+import { AudioFX } from './audio.js';
+import { Input } from './input.js';
+import { Player } from './player.js';
+import { Enemy, Projectile, Pickup } from './entities.js';
+import { Renderer } from './renderer.js';
 
-export const FIXED_DT = 1 / 120;
-export const GRAVITY = 1800;
-export const DAMAGE_SCALE = 0.34;
-export const HIT_MIN_SPEED = 130;
-export const SPEED_DAMAGE_CAP = 1900;
-export const PLAYER_RADIUS = 20;
-export const PLAYER_LEGS = 38;
-export const PLAYER_MASS = 72;
-const SAVE_KEY = 'physicia_save_v1';
-const SAVE_VERSION = 1;
-
-export function defaultSave() {
-  return {
-    version: SAVE_VERSION,
-    effort: { force: 0, speed: 0, damage: 0 },
-    active: { force: PROGRESSION.force.start, speed: PROGRESSION.speed.start, damage: PROGRESSION.damage.start },
-    owned: ['lame_brume'], equipped: 'lame_brume',
-    enchantments: {}, unlockedEnchants: [],
-    cleared: [], defeated: {}, zonesUnlocked: 1,
-    eggs: {}, seenSpecial: [],
-    settings: { audio: true, touchMode: 'advanced', showTouch: 'auto' },
-    totals: { fights: 0, wins: 0, damage: 0, throws: 0, dashes: 0, pushes: 0, drags: 0, lifts: 0 },
-  };
-}
-export function normalizeSave(raw) {
-  const base = defaultSave();
-  if (!raw || typeof raw !== 'object') return base;
-  const s = { ...base, ...raw };
-  s.effort = { ...base.effort, ...(raw.effort || {}) };
-  s.active = { ...base.active, ...(raw.active || {}) };
-  s.settings = { ...base.settings, ...(raw.settings || {}) };
-  s.totals = { ...base.totals, ...(raw.totals || {}) };
-  s.owned = Array.isArray(raw.owned) ? raw.owned.filter((id) => WEAPON_BY_ID[id]) : ['lame_brume'];
-  if (!s.owned.includes('lame_brume')) s.owned.unshift('lame_brume');
-  s.cleared = Array.isArray(raw.cleared) ? raw.cleared.filter((id) => MONSTER_BY_ID[id]) : [];
-  s.defeated = raw.defeated && typeof raw.defeated === 'object' ? raw.defeated : {};
-  s.unlockedEnchants = Array.isArray(raw.unlockedEnchants) ? raw.unlockedEnchants.filter((e) => ENCHANT_DEFS[e]) : [];
-  s.enchantments = {};
-  for (const [wid, eid] of Object.entries(raw.enchantments || {})) {
-    if (WEAPON_BY_ID[wid] && ENCHANT_DEFS[eid] && enchantCompatible(WEAPON_BY_ID[wid], eid)) s.enchantments[wid] = eid;
-  }
-  s.eggs = raw.eggs && typeof raw.eggs === 'object' ? raw.eggs : {};
-  s.seenSpecial = Array.isArray(raw.seenSpecial) ? raw.seenSpecial : [];
-  // Zones débloquées dérivées des victoires (et vice-versa pour les anciennes sauvegardes)
-  let unlocked = 1;
-  for (let i = 0; i < ZONES.length; i++) {
-    const boss = ZONES[i].encounters[3];
-    if (s.cleared.includes(boss)) unlocked = Math.max(unlocked, i + 2);
-    else break;
-  }
-  s.zonesUnlocked = clamp(Math.max(unlocked, raw.zonesUnlocked || 1), 1, ZONES.length);
-  if (!WEAPON_BY_ID[s.equipped] || !s.owned.includes(s.equipped)) s.equipped = 'lame_brume';
-  // Les enchantements débloqués par boss sont restaurés
-  for (const z of ZONES) if (s.cleared.includes(z.encounters[3]) && !s.unlockedEnchants.includes(z.enchantId)) s.unlockedEnchants.push(z.enchantId);
-  return s;
-}
-export function encounterUnlocked(save, monsterId) {
-  const def = MONSTER_BY_ID[monsterId];
-  if (!def) return false;
-  const zone = ZONE_BY_ID[def.zone];
-  if (zone.index >= save.zonesUnlocked && !save.cleared.includes(zone.encounters[3])) {
-    if (zone.index > save.zonesUnlocked - 1) return false;
-  }
-  const idx = zone.encounters.indexOf(monsterId);
-  return idx === 0 || save.cleared.includes(zone.encounters[idx - 1]);
-}
-export function nextEncounterInfo(save) {
-  for (const z of ZONES) {
-    if (z.index > save.zonesUnlocked - 1) break;
-    for (const m of z.encounters) if (!save.cleared.includes(m)) {
-      const def = MONSTER_BY_ID[m];
-      return { monsterId: m, zone: z, label: `${z.name} — ${def.name}`, unlocked: encounterUnlocked(save, m) };
-    }
-  }
-  return null;
-}
+const SAVE_KEY = 'aetheria_save_v1';
+const SOUND_KEY = 'aetheria_sound_v1';
+const rand = (a, b) => a + Math.random() * (b - a);
 
 export class Game {
-  constructor(input, callbacks = {}) {
-    this.input = input;
-    this.callbacks = callbacks;
-    this.audio = new AudioSys();
-    this.save = this.loadSave();
-    this.audio.setEnabled(!!this.save.settings.audio);
-    this.state = 'menu';
-    this.time = 0;           // temps de simulation de l'arène
-    this.wallTime = 0;       // temps global (fond animé)
-    this.uiTime = 0;         // temps non gelé par une pause
-    this.world = null;
-    this.bodies = [];
-    this.actors = [];
-    this.player = null;
-    this.enemy = null;
-    this.projectiles = [];
-    this.orbs = [];
-    this.beams = [];
-    this.particles = [];
-    this.floatTexts = [];
-    this.rings = [];
-    this.bonusPickups = [];
-    this.portal = null;
-    this.currentZone = null;
-    this.currentMonsterDef = null;
-    this.previewZone = ZONES[0];
-    this.outcome = null;
-    this.hitstop = 0;
-    this.timeScale = 1;
-    this.slowmo = 0;
-    this.shake = 0;
-    this.camera = { x: 0, y: -190, zoom: 1, targetX: 0, targetZoom: 1 };
-    this.cameraBaseZoom = 1;
-    this.screen = { w: 1280, h: 800 };
-    this.cooldowns = { toastHeavy: 0, card: 0, lightning: 0, orb: 0, thrustSfx: 0, magnetTick: 0 };
-    this.pendingExit = false;
-    this.statsDirty = true;
-    this.statGain = { force: 0, speed: 0, damage: 0 };
-    this.lastAutoSave = 0;
-    this.debug = { invincible: false };
-  }
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.audio = new AudioFX();
+    this.input = new Input(canvas);
+    this.input.onAnyInput = () => this.audio.unlock();
+    this.renderer = new Renderer(canvas);
+    this.input.mouse.x = this.renderer.w * 0.68;
+    this.input.mouse.y = this.renderer.h * 0.44;
 
-  loadSave() {
+    // Hooks branchés par l'interface
+    this.onToast = null; this.onBanner = null; this.onStateChange = null;
+    this.onWeaponChanged = null; this.onRelicsChanged = null; this.onOpenDialogue = null;
+    this.onEnding = null; this.onFrame = null; this.onRegionChanged = null;
+
     try {
-      const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null');
-      return normalizeSave(raw);
-    } catch { return defaultSave(); }
-  }
-  saveNow() {
-    try { localStorage.setItem(SAVE_KEY, JSON.stringify(this.save)); } catch { /* stockage indisponible */ }
-  }
-  resetSave() {
-    const audio = this.save.settings.audio;
-    this.save = defaultSave();
-    this.save.settings.audio = audio;
-    this.saveNow();
-    this.activeStatsChanged();
+      const s = localStorage.getItem(SOUND_KEY);
+      this.audio.setEnabled(s !== '0');
+    } catch { this.audio.setEnabled(true); }
+
+    this.camera = { x: 1000, y: 300, zoom: this.renderer.zoomFor(this.renderer.w, this.renderer.h) };
+    this.slots = buildSpawnSlots();
+    this.state = 'title';
+    this.titleT = 0; this.time = 0; this.playTime = 0;
+    this.godMode = false;
+    this.resetRuntime(760);
+    this.state = 'title';
+    this.updateTitle(0);
   }
 
-  // ───────────── Statistiques, sliders et équipement ─────────────
-  maxStats() {
+  // ─────────────────────────── Cycle de vie ───────────────────────────
+  start() {
+    let last = performance.now();
+    const frame = (now) => {
+      const dt = Math.min(0.034, Math.max(0.001, (now - last) / 1000));
+      last = now;
+      this.tick(dt, now);
+      this.renderer.render(this, dt);
+      if (this.onFrame) this.onFrame(dt, now);
+      this.input.endFrame();
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
+
+  setState(s) {
+    if (this.state === s) return;
+    const prev = this.state;
+    this.state = s;
+    if (this.onStateChange) this.onStateChange(s, prev);
+  }
+
+  emitToast(text, kind = 'info') { if (this.onToast) this.onToast(text, kind); }
+  emitBanner(small, big) { if (this.onBanner) this.onBanner(small, big); }
+  emitWeaponChanged() { if (this.onWeaponChanged) this.onWeaponChanged(this.player.currentWeapon()); }
+
+  resetRuntime(startX = 760) {
+    this.shrines = new Set();
+    this.openedChests = new Set();
+    this.takenPedestals = new Set();
+    this.bossDefeated = new Set();
+    this.originalFlags = [false, false, false, false];
+    this.enemies = []; this.projectiles = []; this.pickups = [];
+    this.particles = []; this.floaters = []; this.afterimages = [];
+    this.activeBoss = null; this.activeArena = null;
+    this.endingCountdown = -1; this.endingSeen = false;
+    this.deathT = 0; this.fade = 0; this.fadeTarget = 0;
+    this.hitstop = 0; this.shakeMag = 0; this.shakeT = 0;
+    this.time = 0; this.playTime = 0; this.autoT = 0;
+    this.gateAnnounced = false; this.lastGateToast = -99;
+    this.nearInteract = null; this.region = regionIndexAt(startX); this.lastRegion = -1;
+    this.bossIntroAt = -99; this.comboShow = 0; this.lastCombo = 0;
+    this.player = new Player(this, startX);
+    for (const s of this.slots) { s.enemy = null; s.respawnAt = 0; }
+  }
+
+  enterTitle() {
+    this.resetRuntime(760);
+    this.setState('title');
+    this.titleT = 0;
+    this.emitWeaponChanged();
+    this.updateTitle(0);
+  }
+
+  newGame() {
+    this.resetRuntime(760);
+    this.setState('playing');
+    this.fade = 1; this.fadeTarget = 0;
+    this.updateCamera(0, true);
+    this.updateEnemyPopulation(true);
+    this.syncRelics();
+    this.emitWeaponChanged();
+    const R = REGIONS[0];
+    this.lastRegion = 0; this.region = 0;
+    this.emitBanner(R.nation, R.name);
+    if (this.onRegionChanged) this.onRegionChanged(0, R);
+    this.emitToast("Vous ne portez rien — pas même une arme. Fouillez, combattez, devenez une légende.", 'info');
+    this.saveGame();
+  }
+
+  continueGame() {
+    if (!this.loadGame()) this.newGame();
+  }
+
+  // ─────────────────────────── Sauvegarde ───────────────────────────
+  readSaveData() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return null;
+      const d = JSON.parse(raw);
+      if (!d || d.v !== 1 || !d.player) return null;
+      return d;
+    } catch { return null; }
+  }
+  hasSave() { return !!this.readSaveData(); }
+
+  saveGame(manual = false) {
+    try {
+      const p = this.player;
+      const data = {
+        v: 1, savedAt: Date.now(), playTime: this.playTime,
+        player: {
+          x: p.x, level: p.level, xp: p.xp, hp: p.hp, maxHp: p.maxHp, stamina: p.stamina,
+          shards: p.shards, potions: p.potions, maxPotions: p.maxPotions,
+          weapons: p.weapons.map(w => ({ id: w.id, upg: w.upg || 0 })),
+          equipped: p.equipped, respawn: { ...p.respawn }, stats: { ...p.stats },
+        },
+        shrines: [...this.shrines], openedChests: [...this.openedChests],
+        takenPedestals: [...this.takenPedestals], bossDefeated: [...this.bossDefeated],
+        gateAnnounced: this.gateAnnounced, endingSeen: this.endingSeen,
+      };
+      localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+      this.lastSaveAt = Date.now();
+      if (manual) this.emitToast('Partie sauvegardée.', 'save');
+      return true;
+    } catch {
+      if (manual) this.emitToast('Sauvegarde impossible (stockage indisponible).', 'warn');
+      return false;
+    }
+  }
+
+  loadGame() {
+    const d = this.readSaveData();
+    if (!d) return false;
+    const sp = d.player || {};
+    let px = Number(sp.x);
+    if (!Number.isFinite(px)) px = 760;
+    px = clamp(px, 80, 63900);
+    this.resetRuntime(px);
+    const p = this.player;
+
+    // Armes
+    const owned = Array.isArray(sp.weapons) ? sp.weapons : [];
+    p.weapons = [{ id: 'fists', upg: 0 }];
+    for (const w of owned) {
+      if (!w || w.id === 'fists' || !WEAPONS[w.id] || p.weapons.some(o => o.id === w.id)) continue;
+      p.weapons.push({ id: w.id, upg: Math.max(0, Math.floor(Number(w.upg) || 0)) });
+    }
+    p.equipped = clamp(Math.floor(Number(sp.equipped) || 0), 0, p.weapons.length - 1);
+
+    p.level = Math.max(1, Math.floor(Number(sp.level) || 1));
+    p.xp = Math.max(0, Number(sp.xp) || 0);
+    p.maxHp = levelHpBonus(p.level);
+    p.hp = clamp(Number(sp.hp) || p.maxHp, 1, p.maxHp);
+    p.stamina = 100;
+    p.shards = Math.max(0, Math.floor(Number(sp.shards) || 0));
+    p.maxPotions = 5;
+    p.potions = clamp(Math.floor(sp.potions ?? 1), 0, p.maxPotions);
+    if (sp.respawn && Number.isFinite(Number(sp.respawn.x))) {
+      p.respawn = { x: clamp(Number(sp.respawn.x), 60, 63900), y: 0 };
+      p.respawn.y = groundY(p.respawn.x);
+    }
+    if (sp.stats && typeof sp.stats === 'object') Object.assign(p.stats, sp.stats);
+
+    const setOf = (arr) => new Set(Array.isArray(arr) ? arr : []);
+    this.shrines = setOf(d.shrines);
+    this.openedChests = setOf(d.openedChests);
+    this.takenPedestals = setOf(d.takenPedestals);
+    this.bossDefeated = setOf(d.bossDefeated);
+    this.gateAnnounced = !!d.gateAnnounced;
+    this.endingSeen = !!d.endingSeen;
+    this.playTime = Math.max(0, Number(d.playTime) || 0);
+
+    // Sécurité : ne jamais laisser le joueur derrière la porte sans les 4 armes
+    if (px > GATE_X - 70 && p.originalsCount() < 4) { p.x = GATE_X - 90; px = p.x; }
+    p.y = groundY(p.x);
+    p.initRagdoll();
+
+    this.setState('playing');
+    this.fade = 1; this.fadeTarget = 0;
+    this.lastRegion = -1;
+    this.updateCamera(0, true);
+    this.updateEnemyPopulation(true);
+    this.syncRelics();
+    this.emitWeaponChanged();
+    this.emitToast('Aventure restaurée.', 'info');
+    return true;
+  }
+
+  // ─────────────────────────── Boucle ───────────────────────────
+  tick(dt, now) {
+    const s = this.state;
+    if (s === 'title') {
+      this.titleT += dt;
+      this.updateAmbient(dt);
+      this.updateTitle(dt);
+    } else if (s === 'playing') {
+      this.updatePlaying(dt, now);
+    } else if (s === 'dying') {
+      this.updateDying(dt, now);
+    } else {
+      // pause, carte, dialogue, fin : le monde est figé mais les particules vivent
+      this.updateAmbient(dt);
+    }
+    if (this.state !== 'title') {
+      this.fade += (this.fadeTarget - this.fade) * Math.min(1, dt * 5.5);
+      if (Math.abs(this.fadeTarget - this.fade) < 0.004) this.fade = this.fadeTarget;
+    }
+  }
+
+  updateTitle(dt) {
+    this.updateEnemyPopulation(true);
+    const w = this.renderer.w, h = this.renderer.h;
+    this.camera.zoom = this.renderer.zoomFor(w, h);
+    const halfW = w / (2 * this.camera.zoom);
+    const tx = clamp(1400 + Math.sin(this.titleT * 0.1 + 0.6) * 280, halfW, WORLD_WIDTH - halfW);
+    this.camera.x = tx;
+    this.camera.y = groundY(tx) - 140;
+  }
+
+  updatePlaying(dt, now) {
+    this.updateAmbient(dt);
+    if (this.hitstop > 0) { this.hitstop -= dt; this.updateCamera(dt); return; }
+
+    this.time += dt; this.playTime += dt;
+    const p = this.player;
+
+    // Changement de région
+    const r = regionIndexAt(p.x);
+    if (r !== this.lastRegion) {
+      const first = this.lastRegion === -1;
+      this.lastRegion = r; this.region = r;
+      const R = REGIONS[r];
+      this.emitBanner(R.nation, R.name);
+      if (!first) this.audio.play('shrine');
+      if (this.onRegionChanged) this.onRegionChanged(r, R);
+    }
+
+    const aim = this.computeAim();
+    p.update(dt, this.input, this, aim);
+    if (this.state !== 'playing') return; // un dialogue vient de s'ouvrir
+    if (this.state !== 'playing' || p.hp <= 0) return;
+
+    // Verrouillage dans l'arène du gardien
+    if (this.activeArena) {
+      const a = this.activeArena;
+      p.x = clamp(p.x, a.x - a.hw + 34, a.x + a.hw - 34);
+      if (p.x <= a.x - a.hw + 35 && p.vx < 0) p.vx = 0;
+      if (p.x >= a.x + a.hw - 35 && p.vx > 0) p.vx = 0;
+    }
+
+    this.updateBossArenas();
+    this.updateEnemyPopulation();
+
+    for (let i = 0; i < this.enemies.length; i++) {
+      const e = this.enemies[i];
+      if (!e.dead) e.update(dt, this);
+    }
+    for (let i = 0; i < this.projectiles.length; i++) {
+      const pr = this.projectiles[i];
+      if (!pr.dead) pr.update(dt, this);
+    }
+    for (let i = 0; i < this.pickups.length; i++) {
+      const pk = this.pickups[i];
+      if (!pk.dead) pk.update(dt, this);
+    }
+    this.enemies = this.enemies.filter(e => !e.dead && !e.culled);
+    this.projectiles = this.projectiles.filter(pr => !pr.dead);
+    this.pickups = this.pickups.filter(pk => !pk.dead);
+
+    this.updateCamera(dt);
+    this.updateInteract();
+    this.updateCombo();
+    this.updateGateFx();
+
+    // Fin de partie (après le boss final)
+    if (this.endingCountdown > 0) {
+      this.endingCountdown -= dt;
+      if (this.endingCountdown <= 0) {
+        this.endingCountdown = -1;
+        this.endingSeen = true;
+        if (this.onEnding) this.onEnding();
+        this.setState('ending');
+        this.audio.play('victory');
+        this.saveGame();
+        return;
+      }
+    }
+
+    this.autoT += dt;
+    if (this.autoT >= 12) { this.autoT = 0; this.saveGame(); }
+  }
+
+  updateDying(dt) {
+    this.deathT += dt;
+    this.updateAmbient(dt);
+    this.updateCamera(dt);
+    if (this.deathT >= 1.4) {
+      this.resetActiveBoss();
+      this.projectiles = [];
+      this.clearMinions(null, true);
+      const resp = this.player.respawn;
+      this.player.reviveAt(resp.x, groundY(resp.x));
+      this.player.dead = false;
+      this.fade = 1; this.fadeTarget = 0;
+      this.updateCamera(0, true);
+      this.lastRegion = -1;
+      this.setState('playing');
+      this.emitToast('Vous vous réveillez au sanctuaire.', 'info');
+      this.audio.play('shrine');
+    }
+  }
+
+  // ─────────────────────────── Ambiance & caméra ───────────────────────────
+  updateAmbient(dt) {
+    for (let i = this.particles.length - 1; i >= 0; i--) {
+      const p = this.particles[i];
+      p.life -= dt;
+      if (p.life <= 0) { this.particles.splice(i, 1); continue; }
+      if (p.kind !== 'ring' && p.kind !== 'bolt') {
+        p.x += p.vx * dt; p.y += p.vy * dt;
+        if (p.gravity) p.vy += p.gravity * dt;
+        if (p.drag) { const d = Math.pow(1 - p.drag, dt * 60); p.vx *= d; p.vy *= d; }
+      }
+    }
+    for (let i = this.floaters.length - 1; i >= 0; i--) {
+      const f = this.floaters[i];
+      f.life -= dt;
+      if (f.life <= 0) { this.floaters.splice(i, 1); continue; }
+      f.y += f.vy * dt; f.vy *= Math.pow(0.93, dt * 60);
+      if (f.x !== undefined && f.follow) { f.x = this.player.x; }
+    }
+    for (let i = this.afterimages.length - 1; i >= 0; i--) {
+      const g = this.afterimages[i];
+      g.life -= dt;
+      if (g.life <= 0) this.afterimages.splice(i, 1);
+    }
+    if (this.shakeT > 0) this.shakeT = Math.max(0, this.shakeT - dt);
+    if (this.particles.length > 560) this.particles.splice(0, this.particles.length - 560);
+  }
+
+  updateCamera(dt, snap = false) {
+    const w = this.renderer.w, h = this.renderer.h;
+    this.camera.zoom = this.renderer.zoomFor(w, h);
+    const z = this.camera.zoom, p = this.player;
+    const halfW = w / (2 * z);
+    let tx = p.x + clamp((p.aim.x - p.x) * 0.12, -80, 80) + p.vx * 0.06;
+    let ty = p.y - 116 + clamp(p.vy * 0.05, -40, 50);
+    tx = clamp(tx, halfW, WORLD_WIDTH - halfW);
+    ty = clamp(ty, 90, 690);
+    if (snap || !Number.isFinite(this.camera.x)) {
+      this.camera.x = tx; this.camera.y = ty;
+    } else {
+      const kx = 1 - Math.exp(-dt * 7), ky = 1 - Math.exp(-dt * 4.6);
+      this.camera.x = lerp(this.camera.x, tx, kx);
+      this.camera.y = lerp(this.camera.y, ty, ky);
+    }
+    this.camera.x = clamp(this.camera.x, halfW, WORLD_WIDTH - halfW);
+  }
+
+  computeAim() {
+    const p = this.player, inp = this.input;
+    if (inp.isTouch) {
+      let best = null, bd = 440;
+      for (const e of this.enemies) {
+        if (e.dead || (e.boss && !e.active)) continue;
+        const d = Math.abs(e.x - p.x) + Math.abs(e.hitY - (p.y - 58)) * 0.6;
+        if (d < bd) { bd = d; best = e; }
+      }
+      if (best) return { x: best.x, y: best.hitY };
+      return { x: p.x + p.facing * 150, y: p.y - 78 };
+    }
+    const z = this.camera.zoom;
     return {
-      force: Math.floor(statFromEffort('force', this.save.effort.force)),
-      speed: Math.floor(statFromEffort('speed', this.save.effort.speed)),
-      damage: Math.floor(statFromEffort('damage', this.save.effort.damage)),
+      x: this.camera.x + (inp.mouse.x - this.renderer.w / 2) / z,
+      y: this.camera.y + (inp.mouse.y - this.renderer.h * 0.6) / z,
     };
   }
-  activeStats() {
-    const max = this.maxStats();
-    const a = this.save.active;
-    for (const k of ['force', 'speed', 'damage']) {
-      a[k] = clamp(Math.round(Number(a[k]) || 0), 0, max[k]);
-    }
-    return { ...a };
-  }
-  bonusFor(actor) {
-    if (!actor || !actor.isPlayer) return null;
-    return actor.bonus && actor.bonusTimer > 0 ? BONUS_DEFS[actor.bonus] : null;
-  }
-  effectiveStats(actor = this.player) {
-    const a = actor && actor.isPlayer ? (actor.active || this.activeStats()) : null;
-    if (!a) return null;
-    const f = actor.force ?? a.force;
-    const sp = actor.speed ?? a.speed;
-    const d = actor.damage ?? a.damage;
-    return { force: f, speed: sp, damage: d };
-  }
-  /** Stats effectives du joueur, bonus temporaires inclus (multiplicateurs, pas les sliders). */
-  playerEffective() {
-    const a = this.activeStats();
-    const bonus = this.bonusFor(this.player);
-    let f = a.force, sp = a.speed, d = a.damage;
-    let throwMult = 1, kbMult = 1, thrustMult = 1, dashMult = 1;
-    if (bonus) {
-      if (bonus.id === 'electric') { sp *= 1.18; d *= 0.85; }
-      else if (bonus.id === 'fire') { d *= 1.25; sp *= 0.85; }
-      else if (bonus.id === 'force') { f *= 1.25; sp *= 0.88; throwMult = 1.2; kbMult = 1.2; thrustMult = 1.2; dashMult = 1.08; }
-    }
-    return { force: f, speed: sp, damage: d, throwMult, kbMult, thrustMult, dashMult, bonus, base: a };
-  }
-  setActiveStat(key, value) {
-    if (!PROGRESSION[key]) return;
-    const max = this.maxStats()[key];
-    this.save.active[key] = clamp(Math.round(Number(value) || 0), 0, max);
-    this.activeStatsChanged();
-    if (this.player) {
-      this.player.active = this.activeStats();
-      this.player.force = this.player.active.force;
-      this.player.speed = this.player.active.speed;
-      this.player.damage = this.player.active.damage;
-      // Risque tactique : baisser la Force peut faire lâcher l'arme en main.
-      const held = this.player.heldBody;
-      if (held) {
-        const req = held.weapon ? held.weapon.liftReq : (held.propDef ? held.propDef.liftReq : 0);
-        const eff = this.playerEffective();
-        if (eff.force < req) {
-          this.dropHeld(this.player, true);
-          this.toast('Arme trop lourde pour votre Force active : lâchée !', 'danger');
-          this.audio.play('break_fail');
-        }
-      }
-      // HP max dérivé : on garde le ratio courant si le maximum change.
-      const oldMax = this.player.maxHp;
-      const newMax = this.computePlayerMaxHp();
-      if (newMax !== oldMax && oldMax > 0) {
-        const ratio = this.player.hp / oldMax;
-        this.player.maxHp = newMax;
-        this.player.hp = clamp(Math.round(newMax * ratio), 1, newMax);
-      }
-    }
-  }
-  setAllActiveMax() {
-    const max = this.maxStats();
-    for (const k of ['force', 'speed', 'damage']) this.save.active[k] = max[k];
-    this.activeStatsChanged();
-    if (this.player) {
-      this.player.active = this.activeStats();
-      this.player.force = this.player.active.force; this.player.speed = this.player.active.speed; this.player.damage = this.player.active.damage;
-      const oldMax = this.player.maxHp, newMax = this.computePlayerMaxHp();
-      if (newMax !== oldMax) { const r = this.player.hp / oldMax; this.player.maxHp = newMax; this.player.hp = clamp(Math.round(newMax * r), 1, newMax); }
-    }
-  }
-  activeStatsChanged() { this.statsDirty = true; if (this.callbacks.onStatsChanged) this.callbacks.onStatsChanged(); }
-  computePlayerMaxHp() {
-    const a = this.activeStats();
-    return maxHpFor(a.force, a.speed, a.damage);
-  }
-  /** Crédits d'effort → stats max, avec difficulté relative et anti-farm. */
-  powerIndex() {
-    const m = this.maxStats();
-    return 60 + m.force * 0.42 + m.speed * 0.16 + m.damage * 0.11;
-  }
-  relativeThreat(def) {
-    return clamp(def.threat / this.powerIndex(), 0.12, 1.25);
-  }
-  awardEffort(key, credits, options = {}) {
-    if (!(credits > 0) || credits === Infinity) return 0;
-    const before = this.maxStats()[key];
-    const activeBefore = this.save.active[key];
-    this.save.effort[key] += credits;
-    const after = this.maxStats()[key];
-    if (after > activeBefore && activeBefore >= before) this.save.active[key] = after;
-    if (this.player && this.player.isPlayer) {
-      this.player.active = this.activeStats();
-      this.player.force = this.player.active.force; this.player.speed = this.player.active.speed; this.player.damage = this.player.active.damage;
-      const oldMax = this.player.maxHp, newMax = this.computePlayerMaxHp();
-      if (newMax !== oldMax) {
-        const diff = newMax - oldMax;
-        this.player.maxHp = newMax;
-        this.player.hp = clamp(this.player.hp + Math.max(0, diff), 1, newMax);
-      }
-      if (after > before) {
-        this.statGain[key] += after - before;
-        this.player.statPulse = this.player.statPulse || {};
-        this.player.statPulse[key] = 1;
-        if (options.pulse !== false) this.spawnRing(this.player.body.pos.x, this.player.body.pos.y, 18, 58, 0.45, PROGRESSION[key].color, 3);
-      }
-    }
-    const p = PROGRESSION[key];
-    if (after >= p.t2 && !this.save.eggs[key]) {
-      this.save.eggs[key] = true;
-      this.toast(`${p.label} ${after} : palier absurde atteint. Félicitations… personne ne vous croira.`, 'gold');
-    } else if (before < p.t1 && after >= p.t1) {
-      this.toast(`Palier symbolique : ${p.label} ${p.t1} atteint. La suite ralentit sérieusement.`, 'gold');
-    }
-    this.activeStatsChanged();
-    return after - before;
-  }
-  addKillEffort(def) {
-    const rel = this.relativeThreat(def);
-    const kindMult = def.kind === 'boss' ? 1.15 : def.kind === 'mini' ? 1.0 : 0.9;
-    const kf = 0.62, ks = 0.62, kd = 0.74;
-    this.awardEffort('force', def.threat * kf * rel * kindMult, { pulse: false });
-    this.awardEffort('speed', def.threat * ks * rel * kindMult, { pulse: false });
-    this.awardEffort('damage', def.threat * kd * rel * kindMult, { pulse: true });
+
+  // ─────────────────────────── Porte & reliques ───────────────────────────
+  originalsOwnedCount() { return this.player.originalsCount(); }
+  gateOpen() { return this.player.originalsCount() >= 4; }
+  gateLocked() { return !this.gateOpen(); }
+  lavaAt(x) { return lavaAt(x); }
+  arenaAtX(x) { return arenaAt(x); }
+
+  syncRelics() {
+    this.originalFlags = ORIGINAL_IDS.map(id => this.player.hasWeapon(id));
+    if (this.onRelicsChanged) this.onRelicsChanged();
   }
 
-  canEquipWeapon(id) {
-    const w = WEAPON_BY_ID[id];
-    if (!w || !this.save.owned.includes(id)) return false;
-    return this.maxStats().force >= w.liftReq;
+  onGateBlocked() {
+    if (this.playTime - this.lastGateToast < 3.2) return;
+    this.lastGateToast = this.playTime;
+    const missing = 4 - this.originalsOwnedCount();
+    this.emitToast(`La Porte Céleste est scellée : il manque ${missing} Arme${missing > 1 ? 's' : ''} originelle${missing > 1 ? 's' : ''}.`, 'warn');
+    this.audio.play('click');
+    this.burst(GATE_X - 60, groundY(GATE_X) - 220, '#c79bff', 14, 120, 0.5);
   }
-  equipWeapon(id) {
-    const w = WEAPON_BY_ID[id];
-    if (!w || !this.save.owned.includes(id)) return { ok: false, reason: 'Arme non possédée.' };
-    if (this.maxStats().force < w.liftReq) return { ok: false, reason: `Force max insuffisante : ${w.liftReq} requise.` };
-    this.save.equipped = id;
-    this.saveNow();
-    return { ok: true };
-  }
-  setEnchant(weaponId, enchantId) {
-    const w = WEAPON_BY_ID[weaponId];
-    if (!w) return { ok: false };
-    if (!enchantId) { delete this.save.enchantments[weaponId]; this.saveNow(); return { ok: true }; }
-    if (!this.save.unlockedEnchants.includes(enchantId)) return { ok: false, reason: 'Enchantement non découvert.' };
-    if (!enchantCompatible(w, enchantId)) return { ok: false, reason: ENCHANT_DEFS[enchantId].incompatible[w.id] || 'Incompatible avec cette arme.' };
-    this.save.enchantments[weaponId] = enchantId;
-    this.saveNow();
-    return { ok: true };
-  }
-  enchantForBody(body) {
-    if (!body || !body.weapon) return null;
-    if (!body.userData.friendly) return null;
-    const id = this.save.enchantments[body.weapon.id];
-    if (id && enchantCompatible(body.weapon, id)) return id;
-    return null;
-  }
-  markOwned(weaponId) {
-    const w = WEAPON_BY_ID[weaponId];
-    if (!w) return false;
-    let isNew = false;
-    if (!this.save.owned.includes(weaponId)) { this.save.owned.push(weaponId); isNew = true; }
-    if (w.special && !this.save.seenSpecial.includes(weaponId)) { this.save.seenSpecial.push(weaponId); isNew = true; }
-    if (isNew) {
-      this.toast(`Nouvelle arme : ${w.name}${w.special ? ' ✦' : ''}`, w.special ? 'gold' : 'info');
-      this.audio.play('pickup');
+
+  updateGateFx() {
+    const locked = this.gateLocked();
+    const p = this.player;
+    if (locked && p.x > GATE_X - 140 && Math.random() < 0.22) {
+      this.particles.push({
+        kind: 'dot', x: GATE_X - 40 + rand(-26, 26), y: groundY(GATE_X) - rand(80, 360),
+        vx: rand(-14, 14), vy: rand(-60, -20), gravity: 0, drag: 0.01,
+        size: rand(1.4, 3), color: '#c79bff', life: 0.9, maxLife: 0.9, shrink: true, glow: true,
+      });
     }
-    return isNew;
   }
-  toast(text, tone = 'info', duration = 2600) {
-    if (this.callbacks.onToast) this.callbacks.onToast(text, tone, duration);
+
+  // ─────────────────────────── Population de monstres ───────────────────────────
+  updateEnemyPopulation(snap = false) {
+    const center = this.state === 'title' ? this.camera.x : this.player.x;
+    let alive = 0;
+    for (const e of this.enemies) if (!e.dead && !e.boss) alive++;
+    for (const slot of this.slots) {
+      if (slot.enemy) {
+        const e = slot.enemy;
+        if (e.dead) { slot.enemy = null; continue; }
+        if (!e.aggro && Math.abs(e.x - center) > 3600) {
+          e.culled = true; slot.enemy = null; slot.respawnAt = 0;
+        }
+        continue;
+      }
+      if (slot.respawnAt > 0) {
+        if (this.state === 'title' || this.time < slot.respawnAt) continue;
+        slot.respawnAt = 0;
+      }
+      if (Math.abs(slot.x - center) > 2000) continue;
+      if (this.state !== 'title' && Math.abs(slot.x - this.player.x) < 280) continue;
+      if (alive >= 34) break;
+      const e = new Enemy(slot.kind, slot.x, slot.level, { elite: slot.elite });
+      e.slot = slot;
+      slot.enemy = e;
+      this.enemies.push(e);
+      alive++;
+    }
+    if (snap) this.enemies = this.enemies.filter(e => !e.culled);
   }
-  announce(text) { this.toast(text, 'info', 2200); }
-  // Ces deux méthodes sont remplacées par les modules de rendu / effets (voir plus bas).
-  spawnParticle() {}
-  spawnFloatText() {}
-  spawnRing() {}
-  spawnBeam() {}
+
+  getOrCreateBoss(arena) {
+    let boss = this.enemies.find(e => e.boss && e.arena && e.arena.id === arena.id && !e.dead);
+    if (!boss) {
+      const dir = this.player.x < arena.x ? 1 : -1;
+      boss = new Enemy(arena.boss, arena.x + dir * 210, 1, { boss: true, arena, weapon: arena.weapon });
+      boss.y = boss.fly ? groundY(boss.x) - boss.hover : groundY(boss.x);
+      boss.facing = -dir; boss.syncHit();
+      this.enemies.push(boss);
+    }
+    return boss;
+  }
+
+  updateBossArenas() {
+    const p = this.player;
+    const a = arenaAt(p.x);
+    if (a && !this.bossDefeated.has(a.id)) {
+      if (!this.activeArena || this.activeArena.id !== a.id) {
+        const boss = this.getOrCreateBoss(a);
+        boss.active = true; boss.state = 'chase'; boss.curMove = null; boss.moveT = 0;
+        boss.moveCd = 1.15; boss.contactCd = 0.5; boss.phase = boss.hp < boss.maxHp * 0.5 ? 2 : 1;
+        this.activeBoss = boss; this.activeArena = a;
+        this.audio.play('boss');
+        this.shake(11);
+        this.emitBanner(boss.def.title, boss.def.name);
+        this.emitToast(boss.def.reveal, 'boss');
+        this.emitShock(boss.x, groundY(boss.x), 180, boss.def.accent);
+      }
+    } else if (this.activeArena) {
+      // Le joueur a quitté l'arène (ne devrait pas arriver à cause du verrouillage)
+      this.resetActiveBoss();
+    }
+  }
+
+  resetActiveBoss() {
+    const boss = this.activeBoss;
+    if (boss && !boss.dead) {
+      boss.active = false; boss.hp = boss.maxHp; boss.phase = 1; boss.state = 'chase';
+      boss.curMove = null; boss.moveT = 0; boss.moveCd = 1.4; boss.summoned = false;
+      boss.vx = 0; boss.vy = 0; boss.slowT = 0; boss.burnT = 0; boss.flash = 0;
+      boss.facing = this.player.x < boss.x ? -1 : 1;
+      boss.syncHit();
+    }
+    if (this.activeArena) this.clearMinions(this.activeArena.id, true);
+    this.projectiles = [];
+    this.activeBoss = null; this.activeArena = null;
+  }
+
+  clearMinions(arenaId, poof = true) {
+    for (const e of this.enemies) {
+      if (e.dead || !e.isMinion) continue;
+      if (arenaId && (!e.minionArena || e.minionArena.id !== arenaId)) continue;
+      e.dead = true;
+      if (poof) {
+        this.burst(e.x, e.hitY, e.def.color, 12, 180, 0.5);
+        this.emitShock(e.x, groundY(e.x), 46, e.def.color);
+      }
+    }
+  }
+
+  spawnMinion(kind, x, level, arena) {
+    const e = new Enemy(kind, x, level, {});
+    e.isMinion = true; e.minionArena = arena;
+    e.aggro = true; e.state = 'chase'; e.facing = this.player.x < x ? -1 : 1;
+    e.y = groundY(x);
+    this.enemies.push(e);
+    this.burst(x, e.y - 60, e.def.color, 16, 170, 0.55);
+    return e;
+  }
+
+  // ─────────────────────────── Interactions ───────────────────────────
+  updateInteract() {
+    const p = this.player;
+    let best = null, bestD = Infinity;
+    const consider = (obj, d, max) => { if (d <= max && d < bestD) { bestD = d; best = obj; } };
+
+    for (const c of CHESTS) {
+      if (this.openedChests.has(c.id)) continue;
+      const gy = groundY(c.x);
+      consider({ kind: 'chest', id: c.id, ref: c, x: c.x, py: gy - 112, prompt: 'Ouvrir le coffre' }, Math.abs(p.x - c.x), 82);
+    }
+    for (const s of SHRINES) {
+      const gy = groundY(s.x);
+      const active = this.shrines.has(s.id);
+      consider({ kind: 'shrine', id: s.id, ref: s, x: s.x, py: gy - 186, prompt: active ? 'Se reposer et sauvegarder' : 'Activer le sanctuaire' }, Math.abs(p.x - s.x), 88);
+    }
+    for (const n of NPCS) {
+      const gy = groundY(n.x);
+      consider({ kind: 'npc', id: n.id, ref: n, x: n.x, py: gy - 148, prompt: n.kind === 'smith' ? 'Parler au forgeron' : "Parler à l'ancien" }, Math.abs(p.x - n.x), 78);
+    }
+    for (const a of ARENAS) {
+      if (!a.weapon || !this.bossDefeated.has(a.id) || this.takenPedestals.has(a.id)) continue;
+      const px = a.x + 260, gy = groundY(px);
+      const w = WEAPONS[a.weapon];
+      consider({ kind: 'pedestal', id: a.id, ref: a, x: px, py: gy - 188, prompt: `Prendre ${w.name}` }, Math.abs(p.x - px), 92);
+    }
+    if (this.gateLocked()) {
+      const d = Math.abs(p.x - (GATE_X - 50));
+      consider({ kind: 'gate', id: 'gate', x: GATE_X - 10, py: groundY(GATE_X) - 160, prompt: 'Examiner la Porte Céleste' }, d, 260);
+    }
+    this.nearInteract = best;
+  }
+
+  tryInteract() {
+    if (this.state !== 'playing') return;
+    const it = this.nearInteract;
+    if (!it) return;
+    if (it.kind === 'chest') this.openChest(it.ref);
+    else if (it.kind === 'shrine') this.useShrine(it.ref);
+    else if (it.kind === 'pedestal') this.takePedestal(it.ref);
+    else if (it.kind === 'npc') {
+      this.audio.play('click');
+      if (this.onOpenDialogue) this.onOpenDialogue(it.ref);
+    } else if (it.kind === 'gate') {
+      const missing = 4 - this.originalsOwnedCount();
+      this.emitToast(`La Porte Céleste exige les 4 Armes originelles. Il vous en manque ${missing}.`, 'warn');
+      this.audio.play('click');
+    }
+  }
+
+  openChest(c) {
+    if (this.openedChests.has(c.id)) return;
+    this.openedChests.add(c.id);
+    const p = this.player, gy = groundY(c.x);
+    p.stats.chests = (p.stats.chests || 0) + 1;
+    this.audio.play('chest');
+    this.shake(4);
+    this.burst(c.x, gy - 34, '#ffd479', 22, 200, 0.7);
+    this.emitShock(c.x, gy, 70, '#ffd479');
+
+    if (c.shards) {
+      p.shards += c.shards;
+      this.floatText(c.x, gy - 72, `+${c.shards} éclats`, '#8fe6ff', 1.1, 17);
+      for (let i = 0; i < 5; i++) {
+        this.particles.push({
+          kind: 'star', x: c.x + rand(-12, 12), y: gy - 28, vx: rand(-60, 60), vy: rand(-180, -70),
+          gravity: 300, size: rand(4, 7), color: '#8fe6ff', life: rand(0.45, 0.8), maxLife: 0.8, rot: rand(0, 6),
+        });
+      }
+    }
+    if (c.potions) {
+      const before = p.potions;
+      p.potions = Math.min(p.maxPotions, p.potions + c.potions);
+      if (p.potions === before && c.potions > 0) {
+        p.shards += 10 * c.potions;
+        this.floatText(c.x, gy - 96, `+${10 * c.potions} éclats (potions pleines)`, '#8fe6ff', 1.2, 15);
+      } else {
+        this.floatText(c.x, gy - 96, `+${p.potions - before} potion${p.potions - before > 1 ? 's' : ''}`, '#8fe3b0', 1.1, 16);
+      }
+    }
+    if (c.weapon) {
+      const w = WEAPONS[c.weapon];
+      const isNew = p.addWeapon(c.weapon);
+      if (isNew) {
+        this.emitBanner('Arme trouvée', w.name);
+        this.emitToast(`${w.name} — ${RARITY[w.rarity].label}. ${w.desc}`, 'loot');
+        this.burst(c.x, gy - 46, w.glow || w.col, 26, 230, 0.8);
+        this.emitWeaponChanged();
+      } else {
+        p.shards += 30;
+        this.emitToast(`${w.name} déjà possédée : +30 éclats.`, 'info');
+      }
+    } else {
+      this.emitToast('Coffre ouvert.', 'loot');
+    }
+    this.syncRelics();
+    this.saveGame();
+  }
+
+  useShrine(s) {
+    const p = this.player, gy = groundY(s.x);
+    const first = !this.shrines.has(s.id);
+    this.shrines.add(s.id);
+    p.respawn = { x: s.x, y: gy };
+    const healed = Math.max(0, p.maxHp - p.hp);
+    p.hp = p.maxHp; p.stamina = 100; p.potions = p.maxPotions;
+    p.stunT = 0; p.invuln = Math.max(p.invuln, 0.8);
+    this.audio.play(first ? 'relic' : 'shrine');
+    this.emitShock(s.x, gy, 130, '#8fe6ff');
+    for (let i = 0; i < 22; i++) {
+      this.particles.push({
+        kind: 'dot', x: s.x + rand(-26, 26), y: gy - rand(10, 120), vx: rand(-14, 14), vy: rand(-110, -40),
+        gravity: -30, size: rand(1.6, 3.4), color: i % 3 ? '#8fe6ff' : '#ffffff', life: rand(0.6, 1.1), maxLife: 1.1, shrink: true, glow: true,
+      });
+    }
+    if (healed > 0) this.floatText(s.x, gy - 122, `+${Math.round(healed)} PV`, '#8fe3b0', 1.0, 18);
+    if (first) {
+      p.gainXp(24, this);
+      this.emitBanner('Sanctuaire activé', s.name);
+      this.emitToast('Sanctuaire activé : vous êtes soigné et votre progression est sauvegardée.', 'save');
+    } else {
+      this.emitToast('Vous vous reposez au sanctuaire. PV et potions restaurés, partie sauvegardée.', 'save');
+    }
+    this.saveGame();
+  }
+
+  takePedestal(a) {
+    if (this.takenPedestals.has(a.id) || !a.weapon) return;
+    const w = WEAPONS[a.weapon];
+    const px = a.x + 260, gy = groundY(px);
+    const isNew = this.player.addWeapon(a.weapon);
+    this.takenPedestals.add(a.id);
+    this.audio.play('relic');
+    this.shake(10);
+    this.emitShock(px, gy, 200, w.glow || w.col);
+    this.burst(px, gy - 110, w.glow || w.col, 46, 300, 1.1);
+    this.burst(px, gy - 110, '#ffffff', 18, 180, 0.8);
+    for (let i = 0; i < 16; i++) {
+      this.particles.push({
+        kind: 'star', x: px + rand(-20, 20), y: gy - 120 + rand(-24, 24), vx: rand(-130, 130), vy: rand(-220, -40),
+        gravity: 80, size: rand(5, 10), color: w.glow || w.col, life: rand(0.7, 1.3), maxLife: 1.3, rot: rand(0, 6),
+      });
+    }
+    this.emitBanner('Arme originelle obtenue', w.name);
+    this.emitToast(`${w.name} — ${w.desc}`, 'relic');
+    this.floatText(px, gy - 160, w.name, RARITY[w.rarity].color, 1.7, 23);
+    this.syncRelics();
+    this.emitWeaponChanged();
+    if (isNew && this.originalsOwnedCount() >= 4 && !this.gateAnnounced) {
+      this.gateAnnounced = true;
+      this.audio.play('gate');
+      this.emitToast("Les quatre Armes originelles sont réunies ! La Porte Céleste, à l'est des montagnes, est désormais ouverte.", 'relic');
+    }
+    this.saveGame();
+  }
+
+  // ─────────────────────────── Forgeron ───────────────────────────
+  smithCost() {
+    const slot = this.player.weapons[this.player.equipped];
+    if (!slot || slot.id === 'fists') return 0;
+    return 25 + (slot.upg || 0) * 18;
+  }
+
+  upgradeEquipped() {
+    const p = this.player, slot = p.weapons[p.equipped];
+    if (!slot || slot.id === 'fists') return { ok: false, reason: "Le forgeron ne peut pas renforcer vos poings nus." };
+    const cost = this.smithCost();
+    if (p.shards < cost) return { ok: false, reason: `Il vous faut ${cost} éclats d'éther (vous en avez ${p.shards}).`, cost };
+    p.shards -= cost;
+    slot.upg = (slot.upg || 0) + 1;
+    this.audio.play('levelup');
+    this.shake(4);
+    this.burst(p.x, p.y - 70, '#ffd479', 22, 180, 0.7);
+    this.floatText(p.x, p.y - 126, 'Arme renforcée !', '#ffd479', 1.2, 20);
+    this.emitToast(`${WEAPONS[slot.id].name} renforcée : +3 dégâts (niveau ${slot.upg}).`, 'loot');
+    this.emitWeaponChanged();
+    this.saveGame();
+    return { ok: true, cost };
+  }
+
+  onLevelUp() {
+    const p = this.player;
+    this.audio.play('levelup');
+    this.emitShock(p.x, p.y, 120, '#ffd479');
+    this.burst(p.x, p.y - 70, '#ffd479', 30, 240, 0.9);
+    this.floatText(p.x, p.y - 140, `NIVEAU ${p.level} !`, '#ffe07a', 1.5, 24);
+    this.emitToast(`Niveau ${p.level} atteint : PV maximaux et dégâts augmentés.`, 'level');
+    this.emitWeaponChanged();
+  }
+
+  // ─────────────────────────── Effets & particules ───────────────────────────
+  get stats() { return this.player.stats; }
+
+  toast(text, kind = 'info') { this.emitToast(text, kind); }
+
+  updateCombo() {
+    const c = this.player.comboCount;
+    if (c !== this.lastCombo) this.lastCombo = c;
+    if (c >= 2) this.comboShow = 1.2;
+  }
+
+  shake(mag) {
+    this.shakeMag = Math.max(this.shakeMag, mag);
+    this.shakeT = Math.max(this.shakeT, 0.24);
+  }
+
+  burst(x, y, color = '#ffffff', count = 8, speed = 120, life = 0.45) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = speed * rand(0.25, 1);
+      const l = life * rand(0.6, 1.2);
+      this.particles.push({
+        kind: 'dot', x: x + rand(-4, 4), y: y + rand(-4, 4),
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp - speed * 0.15,
+        gravity: 260, drag: 0.02, size: rand(1.4, 3.2),
+        color, life: l, maxLife: l, shrink: true, glow: true,
+      });
+    }
+  }
+
+  spark(x, y, color = '#ffd479', count = 6, speed = 190, life = 0.3) {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = speed * rand(0.35, 1);
+      const l = life * rand(0.6, 1.15);
+      this.particles.push({
+        kind: 'line', x, y, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        gravity: 220, drag: 0.03, size: rand(1.2, 2.4),
+        color, life: l, maxLife: l,
+      });
+    }
+  }
+
+  emitShock(x, y, radius = 90, color = '#ffd479') {
+    this.particles.push({
+      kind: 'ring', x, y, r: radius, size: 4.5, color,
+      life: 0.5, maxLife: 0.5, vx: 0, vy: 0,
+    });
+    const n = Math.min(18, Math.max(8, Math.round(radius / 12)));
+    for (let i = 0; i < n; i++) {
+      const a = (i / n) * Math.PI * 2 + Math.random() * 0.3;
+      const sp = radius * rand(1.1, 2.1);
+      const l = rand(0.25, 0.5);
+      this.particles.push({
+        kind: 'dot', x: x + Math.cos(a) * radius * 0.35, y: y - 2 + Math.sin(a) * 4,
+        vx: Math.cos(a) * sp, vy: Math.sin(a) * sp * 0.4 - 60,
+        gravity: 380, drag: 0.04, size: rand(2, 4), color,
+        life: l, maxLife: l, shrink: true, glow: true,
+      });
+    }
+  }
+
+  floatText(x, y, text, color = '#ffffff', life = 0.9, size = 16) {
+    if (this.floaters.length > 70) this.floaters.splice(0, this.floaters.length - 70);
+    this.floaters.push({
+      x, y, vy: -50, text: String(text), color,
+      life, maxLife: life, size,
+    });
+  }
+
+  spawnAfterimage(player) {
+    if (this.afterimages.length > 7) this.afterimages.shift();
+    this.afterimages.push({
+      parts: player.parts.map(p => ({ x: p.x, y: p.y })),
+      facing: player.facing, life: 0.28, maxLife: 0.28,
+    });
+  }
+
+  spawnProjectile(kind, x, y, vx, vy, dmg, gravity = 0, owner = null) {
+    this.projectiles.push(new Projectile(kind, x, y, vx, vy, dmg, gravity, owner));
+  }
+
+  // ─────────────────────────── Combat ───────────────────────────
+  damageEnemy(e, dmg, dirX, w, hitPos, kb) {
+    if (!e || e.dead) return;
+    const final = Math.max(1, Math.round(dmg));
+    const col = (w && (w.glow || w.col)) || '#ffd479';
+    if (!e.boss && !e.elite && e.hp > final && Math.random() < 0.12) {
+      // petit coup critique visuel
+      this.floatText(hitPos.x, hitPos.y - 14, `Crit ${final + 4}`, '#ffe9a8', 0.85, 17);
+      e.takeHit(final + 4, dirX, kb || 200, this);
+    } else {
+      this.floatText(hitPos.x, hitPos.y - 10, `${final}`, e.boss ? '#fff2cf' : '#fff6df', e.boss ? 0.85 : 0.7, e.boss ? 19 : 15);
+      e.takeHit(final, dirX, kb || 200, this);
+    }
+    this.spark(hitPos.x, hitPos.y, col, 6, 200, 0.3);
+    this.spark(hitPos.x, hitPos.y, '#ffffff', 3, 130, 0.22);
+    this.burst(hitPos.x, hitPos.y, col, 4, 100, 0.28);
+    if (w && w.burn) this.burst(hitPos.x, hitPos.y, '#ff8a3d', 5, 130, 0.4);
+    if (w && w.slow) this.burst(hitPos.x, hitPos.y, '#bfe9ff', 4, 110, 0.4);
+  }
+
+  chainLightning(from, damage, hitSet, weapon) {
+    if (!from) return;
+    let sx = from.x, sy = from.hitY;
+    const hit = [];
+    let jumps = 0;
+    while (jumps < 3) {
+      let best = null, bd = 300;
+      for (const e of this.enemies) {
+        if (e.dead || e === from || hitSet.has(e.uid)) continue;
+        const d = Math.hypot(e.x - sx, e.hitY - sy);
+        if (d < bd) { bd = d; best = e; }
+      }
+      if (!best) break;
+      hitSet.add(best.uid);
+      hit.push(best);
+      const tx = best.x, ty = best.hitY;
+      const dx = tx - sx, dy = ty - sy;
+      const len = Math.hypot(dx, dy) || 1;
+      this.particles.push({
+        kind: 'bolt', x: sx, y: sy, x2: tx, y2: ty,
+        len, seed: Math.random() * 100, color: (weapon && weapon.glow) || '#d9c2ff',
+        life: 0.24, maxLife: 0.24, vx: 0, vy: 0,
+      });
+      this.spark(tx, ty, '#e6d6ff', 5, 180, 0.25);
+      const dirX = Math.sign(dx) || 1;
+      const dmg = Math.max(1, Math.round(damage * Math.pow(0.72, jumps)));
+      this.damageEnemy(best, dmg, dirX, weapon || {}, { x: tx, y: ty }, 120);
+      sx = tx; sy = ty;
+      jumps++;
+    }
+    if (hit.length) {
+      this.audio.play('thunder');
+      this.shake(3);
+    }
+  }
+
+  deflectProjectiles(pts, radius, player) {
+    let count = 0;
+    for (const pr of this.projectiles) {
+      if (pr.dead || pr.owner === player) continue;
+      for (const pt of pts) {
+        if (Math.hypot(pt.x - pr.x, pt.y - pr.y) <= radius + pr.r) {
+          pr.dead = true;
+          count++;
+          this.burst(pr.x, pr.y, '#fff0c0', 8, 160, 0.32);
+          this.spark(pr.x, pr.y, '#ffffff', 4, 180, 0.24);
+          this.audio.play('hit');
+          break;
+        }
+      }
+    }
+    if (count) this.floatText(player.x, player.y - 128, 'Paré !', '#cfe9ff', 0.7, 14);
+    return count;
+  }
+
+  onPlayerHurt(amount, cause = 'hit') {
+    const p = this.player;
+    if (cause !== 'lava') this.audio.play('hurt');
+    this.shake(cause === 'lava' ? 3 : 8);
+    this.burst(p.x, p.y - 62, cause === 'lava' ? '#ff8a3d' : '#ff6b7a', 10, 170, 0.4);
+    this.floatText(p.x, p.y - 124, `-${Math.round(amount)}`, '#ff6b7a', 0.9, 18);
+  }
+
+  onPlayerDeath() {
+    if (this.state !== 'playing') return;
+    const p = this.player;
+    p.dead = true; p.attackT = -1; p.dashT = 0; p.vx = 0;
+    p.stats.deaths = (p.stats.deaths || 0) + 1;
+    this.audio.play('die');
+    this.shake(18);
+    this.burst(p.x, p.y - 60, '#ff6b7a', 26, 240, 0.8);
+    this.burst(p.x, p.y - 60, '#ffffff', 12, 160, 0.6);
+    this.deathT = 0;
+    this.fade = 0; this.fadeTarget = 1;
+    this.setState('dying');
+  }
+
+  onBossEnrage(boss) {
+    this.audio.play('boss');
+    this.shake(14);
+    this.emitShock(boss.x, groundY(boss.x), 190, boss.def.accent);
+    this.burst(boss.x, boss.y - boss.h * 0.5, boss.def.accent, 28, 280, 0.7);
+    this.emitBanner('Deuxième phase', boss.def.name);
+    this.emitToast(`${boss.def.name} entre dans une fureur nouvelle !`, 'boss');
+  }
+
+  killEnemy(e) {
+    if (!e || e.dead) return;
+    e.dead = true;
+    const p = this.player, def = e.def;
+    p.stats.kills = (p.stats.kills || 0) + 1;
+    const col = def.color || def.accent || '#ffffff';
+
+    if (e.slot) {
+      e.slot.enemy = null;
+      e.slot.respawnAt = this.time + 26 + Math.random() * 26;
+    }
+
+    if (e.isMinion) {
+      this.burst(e.x, e.hitY, col, 12, 180, 0.5);
+      return;
+    }
+
+    const eliteMul = e.elite ? 1.7 : 1;
+    const xp = Math.round((def.xp || 10) * eliteMul);
+    const shards = Math.round((def.shards || 4) * eliteMul);
+
+    // Butin : éclats d'éther
+    const nShards = e.boss ? 8 : 2 + Math.floor(Math.random() * 3);
+    let left = shards;
+    for (let i = 0; i < nShards && left > 0; i++) {
+      const val = i === nShards - 1 ? left : Math.max(1, Math.round(shards / nShards));
+      left -= val;
+      this.pickups.push(new Pickup('shard', e.x + rand(-12, 12), e.hitY + rand(-8, 8), val, rand(-130, 130), rand(-260, -120)));
+    }
+    // Potions / cœurs
+    if (Math.random() < (e.boss ? 1 : e.elite ? 0.22 : 0.07)) {
+      this.pickups.push(new Pickup('potion', e.x + rand(-10, 10), e.hitY, 1, rand(-90, 90), rand(-240, -120)));
+    }
+    if (Math.random() < (e.boss ? 0.6 : e.elite ? 0.35 : 0.08)) {
+      this.pickups.push(new Pickup('heart', e.x + rand(-10, 10), e.hitY, e.boss ? 35 : 18, rand(-90, 90), rand(-240, -120)));
+    }
+
+    this.burst(e.x, e.hitY, col, e.boss ? 44 : 18, e.boss ? 320 : 200, e.boss ? 0.9 : 0.55);
+    this.burst(e.x, e.hitY, '#ffffff', e.boss ? 20 : 7, 180, 0.4);
+
+    if (e.boss) {
+      const a = e.arena;
+      this.bossDefeated.add(a.id);
+      p.stats.bosses = (p.stats.bosses || 0) + 1;
+      this.emitShock(a.x, groundY(a.x), 260, def.accent);
+      this.shake(20);
+      this.clearMinions(a.id, true);
+      if (this.activeBoss === e) { this.activeBoss = null; this.activeArena = null; }
+      this.projectiles = [];
+      p.heal(p.maxHp); p.potions = p.maxPotions;
+      this.floatText(e.x, e.hitY - 40, `+${xp} XP`, '#ffe07a', 1.4, 18);
+      p.gainXp(xp, this);
+      this.audio.play('relic');
+      this.saveGame();
+
+      if (a.weapon) {
+        const w = WEAPONS[a.weapon];
+        this.emitBanner('Gardien vaincu', def.name);
+        this.emitToast(`${def.name} est tombé ! L'autel de ${w.name} s'éveille à l'est de l'arène.`, 'relic');
+      } else {
+        // Le Souverain des Dieux : récompense ultime et déclenchement de la fin
+        const isNew = p.addWeapon('divine_blade');
+        this.emitBanner('Le Royaume est libre', def.name);
+        this.emitToast(isNew ? 'La Lame du Panthéon rejoint votre arsenal !' : 'Le Souverain des Dieux est vaincu.', 'relic');
+        this.emitWeaponChanged();
+        this.syncRelics();
+        this.endingCountdown = 2.6;
+      }
+    } else {
+      this.audio.play('die');
+      this.floatText(e.x, e.y - e.h - 22, `+${xp} XP`, '#ffe07a', 1.0, 14);
+      p.gainXp(xp, this);
+    }
+  }
 }
