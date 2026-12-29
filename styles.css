@@ -402,6 +402,52 @@ kbd {
 .pause-row { display: flex; align-items: baseline; justify-content: space-between; gap: 14px; font-size: 13px; color: var(--muted); }
 .pause-row b { color: var(--ink); font-weight: 700; text-align: right; }
 
+/* Inventaire */
+.inventory-modal {
+  width: min(680px, 94vw); max-height: 88vh; display: flex; flex-direction: column; gap: 12px;
+  padding: 20px 20px 16px; border-color: rgba(255, 212, 121, 0.34);
+}
+.inv-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.inv-head h2 { margin: 2px 0 0; }
+.inv-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 7px; }
+.inv-stat {
+  padding: 8px 6px; border-radius: 10px; background: rgba(0, 0, 0, 0.26);
+  border: 1px solid var(--line); display: flex; flex-direction: column; gap: 1px; text-align: center;
+}
+.inv-stat small { font-size: 8.5px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
+.inv-stat b { font-family: var(--display); font-size: 18px; line-height: 1.15; color: #fff2d6; }
+.inv-weapons {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+  overflow-y: auto; flex: 1; min-height: 0; padding-right: 3px;
+  -webkit-overflow-scrolling: touch;
+}
+.inv-item {
+  --ic: var(--accent);
+  display: flex; align-items: center; gap: 9px; padding: 9px 10px; border-radius: 12px;
+  text-align: left; color: var(--ink); background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line); touch-action: manipulation; min-width: 0;
+}
+.inv-item:active { transform: scale(0.98); }
+.inv-item.equipped {
+  border-color: var(--ic);
+  background: linear-gradient(150deg, rgba(255, 207, 106, 0.17), rgba(255, 255, 255, 0.03));
+  box-shadow: 0 0 0 1px var(--ic) inset, 0 6px 18px rgba(0, 0, 0, 0.28);
+}
+.inv-ico {
+  width: 36px; height: 36px; flex: 0 0 auto; border-radius: 10px; display: grid; place-items: center;
+  font-size: 18px; color: var(--ic); background: rgba(0, 0, 0, 0.32); border: 1px solid rgba(255, 255, 255, 0.12);
+}
+.inv-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.inv-info b { font-size: 12.5px; color: #fff5e4; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inv-info small { font-size: 10px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.inv-badge {
+  flex: 0 0 auto; padding: 2px 5px; border-radius: 5px; font-size: 8.5px; font-weight: 900;
+  letter-spacing: 0.08em; text-transform: uppercase; white-space: nowrap;
+  color: #14101e; background: var(--ic);
+}
+.inv-badge.orig { color: var(--ic); background: transparent; border: 1px solid currentColor; font-size: 11px; padding: 1px 5px; }
+.t-bag { border-color: rgba(255, 212, 121, 0.6); background: rgba(255, 207, 106, 0.17); font-size: 15px; }
+
 /* Carte du monde */
 .map-modal {
   width: min(1500px, 96vw); max-height: 94vh; display: flex; flex-direction: column; gap: 12px;
@@ -718,6 +764,15 @@ body.is-touch.in-game #touch-controls {
   .dialog-body p { font-size: 12.5px; margin: 2px 0 8px; }
   .modal { padding: 18px 16px 16px; }
   .modal h2 { font-size: 25px; }
+  .inventory-modal { width: 94vw; max-height: 92vh; padding: 14px 12px 12px; gap: 9px; }
+  .inventory-modal h2 { font-size: 23px; margin-bottom: 0; }
+  .inv-summary { gap: 5px; }
+  .inv-stat { padding: 6px 3px; }
+  .inv-stat b { font-size: 15px; }
+  .inv-stat small { font-size: 7.5px; letter-spacing: 0.04em; }
+  .inv-weapons { grid-template-columns: 1fr; gap: 6px; }
+  .inv-item { padding: 8px 9px; }
+  .inventory-modal .small-note { margin-top: 0; font-size: 10.5px; }
   .map-modal { padding: 10px; gap: 8px; }
   .map-head h2 { font-size: 21px; }
 }
@@ -728,6 +783,7 @@ body.is-touch.in-game #touch-controls {
   .weapon-stats span { margin-right: 5px; }
 }
 @media (max-width: 360px) {
+  .hud-br { top: calc(144px + env(safe-area-inset-top, 0px)); }
   .stick-wrap { width: 108px; }
   .stick-base { width: 96px; height: 96px; }
   .stick-knob { width: 40px; height: 40px; }
@@ -744,8 +800,13 @@ body.is-touch.in-game #touch-controls {
   }
   .t-small { width: 36px; height: 34px; font-size: 9.5px; }
   .touch-hint { bottom: calc(184px + env(safe-area-inset-bottom, 0px)); max-width: 94vw; }
+  .weapon-top { flex-wrap: nowrap; min-width: 0; }
+  .weapon-top b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .weapon-card .rarity { display: none; }
+  #toasts { width: min(270px, 60vw); }
 }
 @media (max-height: 620px) and (min-width: 781px) {
+  #toasts { top: calc(6px + env(safe-area-inset-top, 0px) + 132px); }
   .tagline { margin-top: 10px; }
   .nations-row { margin-top: 14px; }
   .controls-strip { margin-top: 10px; }

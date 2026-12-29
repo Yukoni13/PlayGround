@@ -15,7 +15,7 @@ export class Input {
     this.pressed = new Set();
     this.mouse = { x: 0, y: 0, down: false, justDown: false, justUp: false };
     // Boutons tactiles restants (aucun bouton d'attaque ni de ruée : les sticks s'en chargent).
-    this.touch = { jump: false, jumpHeld: false, interact: false, potion: false, weapon: false };
+    this.touch = { jump: false, jumpHeld: false, interact: false, potion: false, weapon: false, inventory: false };
     // Joysticks tactiles : vecteurs normalisés -1..1
     this.moveStick = { active: false, x: 0, y: 0, ox: 0, oy: 0, id: null, source: null, max: 52 };
     this.aimStick = { active: false, x: 0, y: 0, ox: 0, oy: 0, id: null, source: null, max: 52 };
@@ -252,7 +252,7 @@ export class Input {
     this.mouse.down = false; this.mouse.justDown = false; this.mouse.justUp = false;
     this.dashJust = false;
     this.touch.jump = false; this.touch.jumpHeld = false; this.touch.interact = false;
-    this.touch.potion = false; this.touch.weapon = false;
+    this.touch.potion = false; this.touch.weapon = false; this.touch.inventory = false;
     this._moveTapAt = -1e9; this._moveTapEligible = false; this._moveDashArmed = false; this._moveDashFired = false;
     for (const stick of [this.moveStick, this.aimStick]) {
       stick.active = false; stick.id = null; stick.source = null;
@@ -303,6 +303,6 @@ export class Input {
     this.mouse.justDown = false;
     this.mouse.justUp = false;
     this.dashJust = false;
-    this.touch.jump = false; this.touch.interact = false; this.touch.potion = false; this.touch.weapon = false;
+    this.touch.jump = false; this.touch.interact = false; this.touch.potion = false; this.touch.weapon = false; this.touch.inventory = false;
   }
 }

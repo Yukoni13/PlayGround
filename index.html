@@ -141,6 +141,7 @@
     <div id="pause-summary" class="pause-summary"></div>
     <div class="modal-actions vertical">
       <button id="btn-resume" class="btn btn-primary" type="button">Reprendre</button>
+      <button id="btn-pause-inventory" class="btn btn-ghost" type="button">Inventaire <kbd>I</kbd></button>
       <button id="btn-pause-map" class="btn btn-ghost" type="button">Carte du monde</button>
       <button id="btn-pause-sandbox" class="btn btn-ghost hidden" type="button">Mode Sandbox</button>
       <button id="btn-pause-save" class="btn btn-ghost" type="button">Sauvegarder</button>
@@ -148,6 +149,19 @@
       <button id="btn-pause-quit" class="btn btn-danger btn-sm" type="button">Quitter vers le menu</button>
     </div>
     <p class="muted small-note">La progression est sauvegardée aux sanctuaires, après chaque victoire de gardien et toutes les 12 secondes.</p>
+  </div>
+</div>
+
+<!-- ══════════════ INVENTAIRE ══════════════ -->
+<div id="screen-inventory" class="overlay hidden" role="dialog" aria-modal="true" aria-label="Inventaire">
+  <div class="modal inventory-modal">
+    <header class="inv-head">
+      <div><div class="modal-kicker">Armes &amp; sac</div><h2>Inventaire</h2></div>
+      <button id="btn-inv-close" class="btn btn-ghost btn-sm" type="button">Fermer <kbd>I</kbd></button>
+    </header>
+    <div id="inv-summary" class="inv-summary"></div>
+    <div id="inv-weapons" class="inv-weapons"></div>
+    <p class="muted small-note">Touchez une arme pour l'équiper. Les Armes Originelles sont marquées d'une étoile ✦.</p>
   </div>
 </div>
 
@@ -228,11 +242,12 @@
   </div>
   <button class="tbtn t-jump" data-touch="jump" type="button" aria-label="Sauter"><b>↑</b><small>Saut</small></button>
   <div class="touch-tools">
+    <button class="tbtn t-small t-bag" data-touch="inventory" type="button" aria-label="Ouvrir l'inventaire">🎒</button>
     <button class="tbtn t-small" data-touch="interact" type="button" aria-label="Interagir">E</button>
     <button class="tbtn t-small" data-touch="potion" type="button" aria-label="Boire une potion">🧪</button>
     <button class="tbtn t-small" data-touch="weapon" type="button" aria-label="Changer d'arme">Arme</button>
   </div>
-  <div class="touch-hint">Gauche : déplacer · double-tap = ruée — Droite : viser + frapper</div>
+  <div class="touch-hint">Gauche : déplacer (2× ruée) · Droite : viser + frapper</div>
 </div>
 
 <script type="module" src="./src/main.js"></script>
