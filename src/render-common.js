@@ -1,9 +1,10 @@
 // Utilitaires de rendu : couleurs, palette par région, ciel, parallaxe, météo
-import { REGIONS, GATE_X } from './config.js';
+import { REGIONS, REALM_X1 } from './config.js';
 import { clamp, lerp, smooth, hash, hash2, fbm, groundY, regionIndexAt } from './world.js';
 
 export const TAU = Math.PI * 2;
-const SUN_COL = ['#fff3c4', '#ffffff', '#ffb066', '#ffe1b0', '#fff6d8'];
+// Forêt, Neige, Désert, Montagnes, Volcan, Demeure de GOD
+const SUN_COL = ['#fff3c4', '#ffffff', '#ffd27a', '#ffd9a8', '#ff9a5a', '#fff0c0'];
 
 export function hexRgb(h) {
   const v = parseInt(h.slice(1), 16);
@@ -25,10 +26,10 @@ const REG_RGB = REGIONS.map((r, i) => {
 });
 
 export function weightsAt(x) {
-  x = clamp(x, 0, 64000);
+  x = clamp(x, 0, REALM_X1 - 1);
   const r = regionIndexAt(x), R = REGIONS[r];
   if (r > 0 && x - R.x0 < 380) { const t = smooth((x - R.x0) / 380); return [[r - 1, 1 - t], [r, t]]; }
-  if (r < 4 && R.x1 - x < 380) { const t = smooth((R.x1 - x) / 380); return [[r + 1, 1 - t], [r, t]]; }
+  if (r < 5 && R.x1 - x < 380) { const t = smooth((R.x1 - x) / 380); return [[r + 1, 1 - t], [r, t]]; }
   return [[r, 1]];
 }
 
@@ -113,8 +114,8 @@ export function drawSky(ctx, w, h, pal, cam, time) {
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, w, h);
 
-  // Étoiles (volcan, dieux)
-  const starW = (pal.weights.find(e => e[0] === 2)?.[1] || 0) + (pal.weights.find(e => e[0] === 4)?.[1] || 0);
+  // Étoiles (volcan, demeure de GOD)
+  const starW = (pal.weights.find(e => e[0] === 4)?.[1] || 0) + (pal.weights.find(e => e[0] === 5)?.[1] || 0);
   if (starW > 0.02) {
     ctx.save();
     for (let i = 0; i < 90; i++) {
@@ -144,7 +145,9 @@ export function drawSky(ctx, w, h, pal, cam, time) {
   ctx.beginPath(); ctx.arc(sunX, sunY, sr, 0, TAU); ctx.fill();
   ctx.restore();
 
-  // Nuages
+  // Nuages (plus rares au-dessus du désert, du volcan et de la demeure)
+  const dryW = (pal.weights.find(e => e[0] === 2)?.[1] || 0) + (pal.weights.find(e => e[0] === 4)?.[1] || 0) + (pal.weights.find(e => e[0] === 5)?.[1] || 0);
+  const cloudFade = Math.max(0.12, 1 - dryW * 0.82);
   ctx.save();
   for (let i = 0; i < 6; i++) {
     const speed = 4 + i * 1.6;
@@ -152,7 +155,7 @@ export function drawSky(ctx, w, h, pal, cam, time) {
     const cx = (((i * 367 + time * speed - cam.x * (0.04 + i * 0.012)) % span) + span) % span - 250;
     const cy = h * (0.12 + 0.065 * ((i * 3) % 5)) + Math.sin(time * 0.15 + i) * 6;
     const cw = 130 + (i % 3) * 55;
-    ctx.globalAlpha = 0.13 + (i % 2) * 0.05;
+    ctx.globalAlpha = (0.13 + (i % 2) * 0.05) * cloudFade;
     ctx.fillStyle = pal.accent2;
     ctx.beginPath();
     ctx.ellipse(cx, cy, cw, 20 + (i % 3) * 7, 0, 0, TAU);
@@ -163,11 +166,11 @@ export function drawSky(ctx, w, h, pal, cam, time) {
   ctx.restore();
 
   // Rochers volcaniques lointains
-  const volW = pal.weights.find(e => e[0] === 2)?.[1] || 0;
+  const volW = pal.weights.find(e => e[0] === 4)?.[1] || 0;
   if (volW > 0.02) drawVolcanoSilhouette(ctx, w, h, cam, pal, volW, time);
 
   // Îles flottantes & rayons divins
-  const godW = pal.weights.find(e => e[0] === 4)?.[1] || 0;
+  const godW = pal.weights.find(e => e[0] === 5)?.[1] || 0;
   if (godW > 0.02) drawGodsSky(ctx, w, h, cam, pal, godW, time);
 }
 
@@ -274,9 +277,12 @@ export function drawParallax(ctx, w, h, pal, cam, time) {
       const rx = cam.x * L.par + (px - w / 2) / zoom;
       const reg = regionIndexAt(rx);
       let n = fbm(rx * L.freq + L.seed, 4);
-      if (reg === 3) n = Math.pow(n, 1.4) * 1.25; // montagnes plus acérées
-      if (reg === 2) n = n * 0.8 + Math.abs(Math.sin(rx * 0.004 + L.seed)) * 0.3;
-      if (reg === 4) n = n * 0.5 + 0.2;
+      if (reg === 0) n = n * 0.92 + 0.06; // forêt : collines douces et denses
+      if (reg === 1) n = Math.pow(n, 1.18) * 1.12 + Math.abs(Math.sin(rx * 0.0021 + L.seed)) * 0.16; // neige : crêtes acérées
+      if (reg === 2) n = n * 0.55 + Math.abs(Math.sin(rx * 0.0032 + L.seed)) * 0.34 + 0.04; // désert : dunes ondulées
+      if (reg === 3) n = Math.pow(n, 1.45) * 1.32; // montagnes : pics déchiquetés
+      if (reg === 4) n = Math.pow(n, 0.08 + 0.92 * (1 - (L.par - 0.1) * 0.8)) * 0.62 + Math.abs(Math.sin(rx * 0.006 + L.seed)) * 0.22; // volcan : aiguilles sombres
+      if (reg === 5) n = n * 0.45 + 0.3; // demeure de GOD : plateaux célestes
       const y = baseY - n * L.amp * zoom;
       topPts.push([px, y]);
       ctx.lineTo(px, y);
@@ -339,9 +345,41 @@ export function drawWeather(ctx, w, h, pal, cam, time) {
         ctx.beginPath(); ctx.arc(x, y, r2, 0, TAU); ctx.fill();
       }
     } else if (r === 2) {
-      // braises montantes + cendres
+      // désert : vent de sable et poussières ocre
+      ctx.shadowBlur = 0;
+      for (let i = 0; i < 40; i++) {
+        const layer = 0.35 + hash(i * 2.3) * 0.9;
+        const x = wrap(hash(i * 4.1) * (w + 200) + time * (95 + layer * 130) - sp * layer, w + 200) - 100;
+        const y = h * (0.34 + hash(i * 8.9) * 0.6) + Math.sin(time * 1.4 + i * 2.3) * 16;
+        const len = 12 + layer * 30;
+        ctx.strokeStyle = `rgba(255,214,140,${0.16 + layer * 0.22})`;
+        ctx.lineWidth = 1 + layer;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - len, y + 2 + Math.sin(i) * 2); ctx.stroke();
+      }
       ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 46; i++) {
+      for (let i = 0; i < 22; i++) {
+        const layer = 0.4 + hash(i * 3.3);
+        const x = wrap(hash(i * 6.7) * (w + 120) + time * (40 + layer * 50) - sp * layer * 0.6, w + 120) - 60;
+        const y = h * (0.5 + hash(i * 9.1) * 0.45) + Math.sin(time * 1.1 + i) * 14;
+        ctx.fillStyle = `rgba(255,226,150,${0.22 + layer * 0.3})`;
+        ctx.beginPath(); ctx.arc(x, y, 0.9 + layer * 1.4, 0, TAU); ctx.fill();
+      }
+    } else if (r === 3) {
+      // montagnes : rafales et feuilles emportées par le vent
+      for (let i = 0; i < 28; i++) {
+        const layer = 0.5 + hash(i * 2.9);
+        const x = wrap(hash(i * 3.3) * (w + 200) + time * (80 + layer * 90) - sp * layer, w + 200) - 100;
+        const y = h * (0.18 + hash(i * 7.1) * 0.62) + Math.sin(time * 2 + i) * 18;
+        ctx.strokeStyle = `rgba(255,235,210,${0.2 + layer * 0.25})`;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 18 - layer * 18, y + 5); ctx.stroke();
+        ctx.fillStyle = `rgba(255,196,130,${0.35 + layer * 0.3})`;
+        ctx.beginPath(); ctx.ellipse(x, y, 3.2, 1.6, 0.4, 0, TAU); ctx.fill();
+      }
+    } else if (r === 4) {
+      // volcan : braises montantes, étincelles et cendres
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 0; i < 48; i++) {
         const layer = 0.4 + hash(i * 2.3);
         const x = wrap(hash(i * 4.1) * (w + 120) + Math.sin(time * 1.1 + i * 2.3) * 30 - sp * layer * 0.5, w + 120) - 60;
         const y = h - ((hash(i * 8.9) * (h + 100) + time * (26 + layer * 64)) % (h + 100));
@@ -357,22 +395,10 @@ export function drawWeather(ctx, w, h, pal, cam, time) {
         ctx.fillStyle = 'rgba(60,45,45,0.45)';
         ctx.beginPath(); ctx.arc(x, y, 1.2 + hash(i) * 1.6, 0, TAU); ctx.fill();
       }
-    } else if (r === 3) {
-      // feuilles / traînées de vent
-      for (let i = 0; i < 26; i++) {
-        const layer = 0.5 + hash(i * 2.9);
-        const x = wrap(hash(i * 3.3) * (w + 200) + time * (70 + layer * 80) - sp * layer, w + 200) - 100;
-        const y = h * (0.18 + hash(i * 7.1) * 0.62) + Math.sin(time * 2 + i) * 18;
-        ctx.strokeStyle = `rgba(255,225,180,${0.22 + layer * 0.25})`;
-        ctx.lineWidth = 1.4;
-        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - 16 - layer * 16, y + 5); ctx.stroke();
-        ctx.fillStyle = `rgba(255,190,120,${0.35 + layer * 0.3})`;
-        ctx.beginPath(); ctx.ellipse(x, y, 3.2, 1.6, 0.4, 0, TAU); ctx.fill();
-      }
     } else {
-      // particules dorées
+      // demeure de GOD : particules dorées ascendantes
       ctx.globalCompositeOperation = 'lighter';
-      for (let i = 0; i < 44; i++) {
+      for (let i = 0; i < 46; i++) {
         const layer = 0.3 + hash(i * 2.7) * 0.9;
         const x = wrap(hash(i * 5.3) * (w + 100) + Math.sin(time * 0.5 + i * 1.3) * 36 - sp * layer * 0.4, w + 100) - 50;
         const y = h - ((hash(i * 7.9) * (h + 120) + time * (12 + layer * 36)) % (h + 120));

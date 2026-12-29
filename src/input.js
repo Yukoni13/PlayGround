@@ -6,6 +6,8 @@ export class Input {
     this.pressed = new Set();
     this.mouse = { x: 0, y: 0, down: false, justDown: false, justUp: false };
     this.touch = { left: false, right: false, attack: false, justAttack: false, jump: false, dash: false, interact: false, potion: false, weapon: false };
+    // Stick droit tactile : oriente le bras et l'arme (vecteur normalisé -1..1)
+    this.aimStick = { active: false, x: 0, y: 0, ox: 0, oy: 0, id: null };
     this.isTouch = false;
     this.onAnyInput = null;
     this._bind();
@@ -28,14 +30,41 @@ export class Input {
       this.mouse.x = e.clientX - r.left; this.mouse.y = e.clientY - r.top;
     });
     cv.addEventListener('pointerdown', (e) => {
-      if (e.pointerType === 'touch') { this.isTouch = true; return; }
+      if (e.pointerType === 'touch') {
+        this.isTouch = true;
+        // Zone droite de l'écran = joystick droit (viser / diriger l'arme)
+        if (e.clientX > window.innerWidth * 0.42 && !this.aimStick.active) {
+          e.preventDefault();
+          this.aimStick.active = true; this.aimStick.id = e.pointerId;
+          this.aimStick.ox = e.clientX; this.aimStick.oy = e.clientY;
+          this.aimStick.x = 0; this.aimStick.y = 0;
+          try { cv.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+          this.onAnyInput && this.onAnyInput();
+        }
+        return;
+      }
       const r = cv.getBoundingClientRect();
       this.mouse.x = e.clientX - r.left; this.mouse.y = e.clientY - r.top;
       if (e.button === 0) { this.mouse.down = true; this.mouse.justDown = true; }
       this.onAnyInput && this.onAnyInput();
     });
+    const moveAim = (e) => {
+      if (!this.aimStick.active || e.pointerId !== this.aimStick.id) return;
+      const max = 52;
+      let dx = e.clientX - this.aimStick.ox, dy = e.clientY - this.aimStick.oy;
+      const len = Math.hypot(dx, dy);
+      if (len > max) { dx = (dx / len) * max; dy = (dy / len) * max; }
+      this.aimStick.x = dx / max; this.aimStick.y = dy / max;
+    };
+    const endAim = (e) => {
+      if (e.pointerId !== this.aimStick.id) return;
+      this.aimStick.active = false; this.aimStick.id = null; this.aimStick.x = 0; this.aimStick.y = 0;
+    };
+    cv.addEventListener('pointermove', moveAim);
+    cv.addEventListener('pointerup', endAim);
+    cv.addEventListener('pointercancel', endAim);
     window.addEventListener('pointerup', (e) => {
-      if (e.pointerType === 'touch') return;
+      if (e.pointerType === 'touch') { endAim(e); return; }
       if (e.button === 0 && this.mouse.down) { this.mouse.down = false; this.mouse.justUp = true; }
     });
     cv.addEventListener('contextmenu', (e) => e.preventDefault());

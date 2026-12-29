@@ -1,22 +1,31 @@
-// AETHERIA — configuration du monde, des armes et des créatures
+// PHYSICIA — configuration du monde, des armes, des créatures et de GOD
 
-export const WORLD_WIDTH = 64000;
-export const GATE_X = 51260;
+export const REGION_WIDTH = 14000;
+export const WORLD_WIDTH = 70000;      // cinq grandes régions explorables (14 000 px chacune)
+export const REALM_X0 = 70000;         // Demeure de GOD (hors monde, accessible par le portail)
+export const REALM_X1 = 76000;
+export const REALM_SPAWN_X = 72300;
+export const REALM_EXIT_X = 70850;
+export const GOD_X = 73800;
+export const GOD_ARENA = { x0: 71350, x1: 75250, y: 430 };
+export const FOREST_PEAK_X = 10200;    // sommet du Mont Émeraude (région forestière)
+export const PORTAL_X = FOREST_PEAK_X;
+export const SUMMIT_Y = 170;
 export const GRAVITY = 1650;
 
 export const REGIONS = [
   {
-    id: 'forest', name: "Forêt d'Émeraude", nation: 'Nation de la Forêt', short: 'Forêt',
-    x0: 0, x1: 12800,
-    skyTop: '#0f3335', skyMid: '#2f7f6b', skyBot: '#c2e7a4',
+    id: 'forest', name: "Forêt d'Émeraude", nation: 'Région Forestière', short: 'Forêt',
+    x0: 0, x1: 14000,
+    skyTop: '#0c2f33', skyMid: '#2f7f6b', skyBot: '#c2e7a4',
     far: '#35655c', mid: '#265046', near: '#183a2e',
     ground: '#3f7d40', groundDeep: '#16291f', groundTop: '#84d05e', grass: '#a8ec74',
     accent: '#b6f07a', accent2: '#ffe9a8', particle: 'firefly', weather: 'firefly',
     music: 0,
   },
   {
-    id: 'snow', name: "Toundra d'Argent", nation: 'Nation Enneigée', short: 'Neige',
-    x0: 12800, x1: 25600,
+    id: 'snow', name: "Toundra d'Argent", nation: 'Région Enneigée', short: 'Neige',
+    x0: 14000, x1: 28000,
     skyTop: '#16264a', skyMid: '#6b90c8', skyBot: '#eef4ff',
     far: '#8ea6cf', mid: '#6e89b8', near: '#4d6896',
     ground: '#a9c1e0', groundDeep: '#33486b', groundTop: '#f4fbff', grass: '#ffffff',
@@ -24,17 +33,17 @@ export const REGIONS = [
     music: 1,
   },
   {
-    id: 'volcano', name: 'Terre de Braise', nation: 'Nation Volcanique', short: 'Volcan',
-    x0: 25600, x1: 38400,
-    skyTop: '#170a10', skyMid: '#54191b', skyBot: '#d85726',
-    far: '#5a2224', mid: '#3f171b', near: '#2a1014',
-    ground: '#3a2226', groundDeep: '#160b0e', groundTop: '#7a3328', grass: '#ff8a3d',
-    accent: '#ff9a4a', accent2: '#ffd06a', particle: 'ember', weather: 'ember',
+    id: 'desert', name: "Désert d'Ocre", nation: 'Région Désertique', short: 'Désert',
+    x0: 28000, x1: 42000,
+    skyTop: '#d9661c', skyMid: '#ffb347', skyBot: '#ffe8ae',
+    far: '#dd9647', mid: '#c57730', near: '#9f5c26',
+    ground: '#d99a3f', groundDeep: '#613614', groundTop: '#f4c35d', grass: '#ffe39a',
+    accent: '#ffb347', accent2: '#fff1c9', particle: 'sand', weather: 'sand',
     music: 2,
   },
   {
-    id: 'mountains', name: 'Monts Célestes', nation: 'Nation des Montagnes', short: 'Montagnes',
-    x0: 38400, x1: 51200,
+    id: 'mountains', name: 'Monts Célestes', nation: 'Région Montagneuse', short: 'Montagnes',
+    x0: 42000, x1: 56000,
     skyTop: '#132245', skyMid: '#4d70a6', skyBot: '#f6c28a',
     far: '#7187ad', mid: '#566f96', near: '#3d567c',
     ground: '#5b6472', groundDeep: '#232b38', groundTop: '#a8b4c2', grass: '#dbe6f0',
@@ -42,23 +51,37 @@ export const REGIONS = [
     music: 3,
   },
   {
-    id: 'gods', name: 'Royaume des Dieux', nation: 'Royaume des Dieux', short: 'Dieux',
-    x0: 51200, x1: 64000,
-    skyTop: '#1c1244', skyMid: '#7a5bc9', skyBot: '#ffe4a6',
+    id: 'volcano', name: 'Terre de Braise', nation: 'Région Volcanique', short: 'Volcan',
+    x0: 56000, x1: 70000,
+    skyTop: '#170a10', skyMid: '#54191b', skyBot: '#d85726',
+    far: '#5a2224', mid: '#3f171b', near: '#2a1014',
+    ground: '#3a2226', groundDeep: '#160b0e', groundTop: '#7a3328', grass: '#ff8a3d',
+    accent: '#ff9a4a', accent2: '#ffd06a', particle: 'ember', weather: 'ember',
+    music: 4,
+  },
+  {
+    // Demeure de GOD — hors des cinq régions, uniquement accessible par le portail du sommet
+    id: 'realm', name: 'Demeure de GOD', nation: 'Demeure de GOD', short: 'Demeure',
+    x0: REALM_X0, x1: REALM_X1,
+    skyTop: '#140b38', skyMid: '#5b3fb0', skyBot: '#ffdca0',
     far: '#b79ae6', mid: '#8a6cc4', near: '#61479c',
     ground: '#d9c7f0', groundDeep: '#3c2a6e', groundTop: '#fff0c4', grass: '#ffe9a6',
     accent: '#ffe07a', accent2: '#ffffff', particle: 'mote', weather: 'motes',
-    music: 4,
+    music: 5,
   },
 ];
 
+export const PLAYABLE_REGIONS = REGIONS.slice(0, 5);
+
 export function regionIndexAt(x) {
-  if (x < 12800) return 0;
-  if (x < 25600) return 1;
-  if (x < 38400) return 2;
-  if (x < 51200) return 3;
-  return 4;
+  if (x < 14000) return 0;
+  if (x < 28000) return 1;
+  if (x < 42000) return 2;
+  if (x < 56000) return 3;
+  if (x < 70000) return 4;
+  return 5;
 }
+export function isRealmX(x) { return x >= REALM_X0; }
 
 export const RARITY = [
   { label: 'Commun', color: '#c9c2b8' },
@@ -97,7 +120,7 @@ export const WEAPONS = {
   frost_sword: {
     id: 'frost_sword', name: 'Épée de givre', kind: 'sword', dmg: 16, reach: 56, weight: 0.65, arc: 140, kb: 250,
     rarity: 1, col: '#c9f2ff', col2: '#5d8fc4', glow: '#8fe0ff', slow: 1.4,
-    desc: 'Chaque entaille engourdit le sang de l\'adversaire.',
+    desc: "Chaque entaille engourdit le sang de l'adversaire.",
   },
   ice_pick: {
     id: 'ice_pick', name: 'Pic de glace', kind: 'hammer', dmg: 18, reach: 50, weight: 1.05, arc: 140, kb: 320,
@@ -107,7 +130,17 @@ export const WEAPONS = {
   frost_spear: {
     id: 'frost_spear', name: 'Lance de givre', kind: 'spear', dmg: 15, reach: 82, weight: 0.7, arc: 70, kb: 240,
     rarity: 2, col: '#d6f6ff', col2: '#6aa0d6', glow: '#8fe0ff', slow: 1.6,
-    desc: 'Une aiguille de glace au bout d\'une hampe d\'if.',
+    desc: "Une aiguille de glace au bout d'une hampe d'if.",
+  },
+  dune_saber: {
+    id: 'dune_saber', name: 'Sabre des Dunes', kind: 'sword', dmg: 19, reach: 58, weight: 0.62, arc: 145, kb: 250,
+    rarity: 1, col: '#f3d08a', col2: '#8a5a2a', glow: '#ffd27a',
+    desc: 'Une lame courbe polie par le sable et le soleil.',
+  },
+  mirage_spear: {
+    id: 'mirage_spear', name: 'Lance du Mirage', kind: 'spear', dmg: 21, reach: 86, weight: 0.72, arc: 74, kb: 260,
+    rarity: 2, col: '#ffe0a0', col2: '#c27a2a', glow: '#ffcf6a', burn: 1.5,
+    desc: 'Son fer miroite comme une oasis à midi.',
   },
   obsidian_sword: {
     id: 'obsidian_sword', name: "Épée d'obsidienne", kind: 'sword', dmg: 21, reach: 58, weight: 0.75, arc: 145, kb: 280,
@@ -127,7 +160,7 @@ export const WEAPONS = {
   stone_sword: {
     id: 'stone_sword', name: 'Épée de pierre', kind: 'sword', dmg: 24, reach: 58, weight: 1.1, arc: 145, kb: 320,
     rarity: 2, col: '#c2cad6', col2: '#4c5563', glow: '#cfd9e8',
-    desc: 'Taille dans le granit des cimes. Robuste et fiable.',
+    desc: 'Taillée dans le granit des cimes. Robuste et fiable.',
   },
   thunder_lance: {
     id: 'thunder_lance', name: 'Lance du tonnerre', kind: 'spear', dmg: 24, reach: 86, weight: 0.8, arc: 75, kb: 280,
@@ -139,7 +172,7 @@ export const WEAPONS = {
     rarity: 3, col: '#dbe6f5', col2: '#53627e', glow: '#bfe0ff', slow: 1,
     desc: 'La hache des anciens guides de montagne.',
   },
-  // ── Armes originelles ──
+  // ── Les cinq Armes Originelles ──
   root_blade: {
     id: 'root_blade', name: 'Épée-Racine', kind: 'sword', dmg: 24, reach: 62, weight: 0.75, arc: 155, kb: 280,
     rarity: 4, col: '#b8ff8a', col2: '#3f6b2e', glow: '#7dff6a', lifesteal: 2.5, original: 0,
@@ -150,24 +183,33 @@ export const WEAPONS = {
     rarity: 4, col: '#c9f4ff', col2: '#4a7bb5', glow: '#8fe0ff', slow: 2.6, original: 1,
     desc: "Arme originelle de la Neige. Son croissant glacé fige les ennemis sur place.",
   },
-  magma_hammer: {
-    id: 'magma_hammer', name: 'Marteau de Magma', kind: 'hammer', dmg: 36, reach: 58, weight: 1.65, arc: 170, kb: 540,
-    rarity: 4, col: '#ff9a4a', col2: '#3a1512', glow: '#ff5a2a', burn: 5, original: 2,
-    desc: "Arme originelle du Volcan. Chaque impact embrase les chairs.",
+  sun_scimitar: {
+    id: 'sun_scimitar', name: 'Cimeterre du Zénith', kind: 'sword', dmg: 34, reach: 68, weight: 0.8, arc: 170, kb: 330,
+    rarity: 4, col: '#ffd166', col2: '#a85a1c', glow: '#ffb347', burn: 4, original: 2,
+    desc: "Arme originelle du Désert. Sa lame porte la chaleur du soleil d'Ocre.",
   },
   storm_axe: {
     id: 'storm_axe', name: "Hache de l'Orage", kind: 'axe', dmg: 32, reach: 64, weight: 1.15, arc: 170, kb: 360,
     rarity: 4, col: '#e9ddff', col2: '#4b3d8f', glow: '#b58cff', chain: 16, original: 3,
     desc: "Arme originelle des Montagnes. La foudre rebondit d'un ennemi à l'autre.",
   },
-  divine_blade: {
-    id: 'divine_blade', name: 'Lame du Panthéon', kind: 'sword', dmg: 48, reach: 72, weight: 0.65, arc: 180, kb: 440,
-    rarity: 5, col: '#fff3c4', col2: '#b8862e', glow: '#ffe07a', chain: 22, lifesteal: 2, burn: 3,
-    desc: 'Forgée par les dieux eux-mêmes. Elle ne devrait plus avoir de secret pour vous.',
+  magma_hammer: {
+    id: 'magma_hammer', name: 'Marteau de Magma', kind: 'hammer', dmg: 36, reach: 58, weight: 1.65, arc: 170, kb: 540,
+    rarity: 4, col: '#ff9a4a', col2: '#3a1512', glow: '#ff5a2a', burn: 5, original: 4,
+    desc: "Arme originelle du Volcan. Chaque impact embrase les chairs.",
+  },
+  physicia_heart: {
+    id: 'physicia_heart', name: 'Cœur de PHYSICIA', kind: 'sword', dmg: 120, reach: 84, weight: 0.6, arc: 195, kb: 640,
+    rarity: 5, col: '#ffd6e6', col2: '#ff7a9a', glow: '#fff0b8', chain: 30, lifesteal: 6, burn: 6,
+    desc: "Le cœur même de PHYSICIA, remis entre vos mains par GOD. Vous êtes désormais le nouveau Dieu.",
   },
 };
 
-export const ORIGINAL_IDS = ['root_blade', 'frost_scythe', 'magma_hammer', 'storm_axe'];
+// Ordre des cinq Armes Originelles : Forêt, Neige, Désert, Montagnes, Volcan
+export const ORIGINAL_IDS = ['root_blade', 'frost_scythe', 'sun_scimitar', 'storm_axe', 'magma_hammer'];
+export const ORIGINAL_COLORS = ['#b8ff8a', '#c9f4ff', '#ffd166', '#c9b6ff', '#ff9a4a'];
+export const ORIGINAL_SHORT = ['Épée-Racine', 'Faux de Givre', 'Cimeterre du Zénith', "Hache de l'Orage", 'Marteau de Magma'];
+export const ORIGINAL_REGION_SHORT = ['Forêt', 'Neige', 'Désert', 'Montagnes', 'Volcan'];
 
 // ───────────────────────────── MONSTRES ─────────────────────────────
 export const MONSTERS = {
@@ -197,18 +239,18 @@ export const MONSTERS = {
     name: 'Spectre des neiges', hp: 40, dmg: 12, speed: 70, ai: 'ranged', w: 34, h: 48, reach: 46,
     xp: 20, shards: 7, color: '#cfeaff', color2: '#8fb4e6', aggro: 620, flying: true, projectile: 'ice', shootCd: 2.0,
   },
-  // Volcan
-  imp: {
-    name: 'Diablotin', hp: 48, dmg: 14, speed: 150, ai: 'chaser', w: 32, h: 38, reach: 46,
-    xp: 26, shards: 8, color: '#ff8a4a', color2: '#7a2418', aggro: 480, burnHit: 2,
+  // Désert
+  sand_scorpion: {
+    name: 'Scorpion des sables', hp: 44, dmg: 11, speed: 138, ai: 'chaser', w: 48, h: 30, reach: 46,
+    xp: 17, shards: 6, color: '#e2a13a', color2: '#7a4a1e', aggro: 440,
   },
-  lava_golem: {
-    name: 'Golem de lave', hp: 100, dmg: 20, speed: 62, ai: 'heavy', w: 60, h: 64, reach: 64,
-    xp: 38, shards: 13, color: '#5a2c28', color2: '#ff7a3a', aggro: 440, burnHit: 3,
+  mummy: {
+    name: 'Momie des dunes', hp: 74, dmg: 15, speed: 72, ai: 'heavy', w: 44, h: 58, reach: 54,
+    xp: 25, shards: 9, color: '#e8d3a0', color2: '#8a6a3a', aggro: 420,
   },
-  salamander: {
-    name: 'Salamandre cracheuse', hp: 52, dmg: 15, speed: 80, ai: 'ranged', w: 46, h: 32, reach: 44,
-    xp: 30, shards: 10, color: '#ff9d4d', color2: '#7a2a16', aggro: 640, projectile: 'fire', shootCd: 1.9,
+  dune_wraith: {
+    name: 'Mirage aride', hp: 44, dmg: 13, speed: 78, ai: 'ranged', w: 34, h: 48, reach: 46,
+    xp: 22, shards: 8, color: '#ffd27a', color2: '#c26a2e', aggro: 620, flying: true, projectile: 'sand', shootCd: 1.95,
   },
   // Montagnes
   harpy: {
@@ -223,27 +265,28 @@ export const MONSTERS = {
     name: 'Chaman du vent', hp: 54, dmg: 16, speed: 82, ai: 'ranged', w: 36, h: 52, reach: 46,
     xp: 36, shards: 12, color: '#a7d8e6', color2: '#4a6f85', aggro: 660, projectile: 'wind', shootCd: 1.8,
   },
-  // Royaume des Dieux
-  fallen_seraph: {
-    name: 'Séraphin déchu', hp: 86, dmg: 20, speed: 170, ai: 'flyer', w: 46, h: 44, reach: 50,
-    xp: 55, shards: 18, color: '#ffe8a6', color2: '#a87a3c', aggro: 600, flying: true,
+  // Volcan
+  imp: {
+    name: 'Diablotin', hp: 48, dmg: 14, speed: 150, ai: 'chaser', w: 32, h: 38, reach: 46,
+    xp: 26, shards: 8, color: '#ff8a4a', color2: '#7a2418', aggro: 480, burnHit: 2,
   },
-  celestial_colossus: {
-    name: 'Colosse céleste', hp: 132, dmg: 26, speed: 82, ai: 'heavy', w: 66, h: 74, reach: 70,
-    xp: 70, shards: 24, color: '#f4e6c0', color2: '#b08a4a', aggro: 480,
+  lava_golem: {
+    name: 'Golem de lave', hp: 100, dmg: 20, speed: 62, ai: 'heavy', w: 60, h: 64, reach: 64,
+    xp: 38, shards: 13, color: '#5a2c28', color2: '#ff7a3a', aggro: 440, burnHit: 3,
   },
-  oracle: {
-    name: 'Oracle du sanctuaire', hp: 82, dmg: 22, speed: 75, ai: 'ranged', w: 38, h: 56, reach: 48,
-    xp: 62, shards: 20, color: '#fff0c4', color2: '#8b6cd6', aggro: 700, projectile: 'light', shootCd: 1.7, flying: true,
+  salamander: {
+    name: 'Salamandre cracheuse', hp: 52, dmg: 15, speed: 80, ai: 'ranged', w: 46, h: 32, reach: 44,
+    xp: 30, shards: 10, color: '#ff9d4d', color2: '#7a2a16', aggro: 640, projectile: 'fire', shootCd: 1.9,
   },
 };
 
 export const REGION_MONSTERS = [
   ['slime', 'slime', 'wolf', 'goblin'],
   ['frost_wolf', 'frost_wolf', 'yeti', 'snow_wraith'],
-  ['imp', 'imp', 'lava_golem', 'salamander'],
+  ['sand_scorpion', 'sand_scorpion', 'mummy', 'dune_wraith'],
   ['harpy', 'harpy', 'gargoyle', 'wind_shaman'],
-  ['fallen_seraph', 'fallen_seraph', 'celestial_colossus', 'oracle'],
+  ['imp', 'imp', 'lava_golem', 'salamander'],
+  [],
 ];
 
 export const BOSSES = {
@@ -257,20 +300,20 @@ export const BOSSES = {
     w: 120, h: 160, xp: 220, shards: 90, color: '#bfe4ff', color2: '#4d78b0', accent: '#e8f8ff',
     projectiles: ['ice'], reveal: 'Le Colosse de Givre garde la Faux de Givre.',
   },
-  ash_dragon: {
-    name: 'Dragon des Cendres', title: 'Gardien du Volcan', hp: 700, dmg: 26, speed: 160,
-    w: 140, h: 130, xp: 320, shards: 130, color: '#e2622e', color2: '#3d1416', accent: '#ffcb6a',
-    projectiles: ['fire'], flying: true, reveal: 'Le Dragon des Cendres règne sur le Manteau de Magma.',
+  sand_colossus: {
+    name: 'Colosse des Sables', title: 'Gardien du Désert', hp: 780, dmg: 27, speed: 134,
+    w: 132, h: 172, xp: 360, shards: 140, color: '#e8b45a', color2: '#8a5220', accent: '#ffd98a',
+    projectiles: ['sand'], reveal: 'Le Colosse des Sables garde le Cimeterre du Zénith.',
   },
   mountain_titan: {
     name: 'Titan des Cimes', title: 'Gardien des Montagnes', hp: 900, dmg: 31, speed: 145,
     w: 136, h: 176, xp: 440, shards: 180, color: '#8c97a8', color2: '#39424f', accent: '#ffd47a',
     projectiles: ['rock'], reveal: "Le Titan des Cimes défend la Hache de l'Orage.",
   },
-  god_king: {
-    name: 'Souverain des Dieux', title: 'Maître du Royaume Céleste', hp: 1500, dmg: 36, speed: 185,
-    w: 104, h: 158, xp: 800, shards: 400, color: '#ffe8a6', color2: '#6a45b8', accent: '#ffffff',
-    projectiles: ['light'], flying: true, reveal: 'Le Souverain des Dieux vous attend au sommet du sanctuaire.',
+  ash_dragon: {
+    name: 'Dragon des Cendres', title: 'Gardien du Volcan', hp: 1000, dmg: 34, speed: 160,
+    w: 140, h: 130, xp: 520, shards: 210, color: '#e2622e', color2: '#3d1416', accent: '#ffcb6a',
+    projectiles: ['fire'], flying: true, reveal: 'Le Dragon des Cendres règne sur le Manteau de Magma.',
   },
 };
 
@@ -284,30 +327,71 @@ export const PLAYER_BASE = {
   dashCost: 26, dashSpeed: 900, dashTime: 0.2, dashCooldown: 0.72,
 };
 
+// ───────────────────────────── GOD ─────────────────────────────
+export const GOD_FORMS = [
+  { n: 1, name: "L'Aube", title: 'Forme I — L’Aube', color: '#ffe07a', color2: '#fff6d8', accent: '#ffb347', dur: 8.5 },
+  { n: 2, name: 'Le Courroux', title: 'Forme II — Le Courroux', color: '#ff6b4a', color2: '#7a1e18', accent: '#ffb056', dur: 8.5 },
+  { n: 3, name: "L'Orage", title: 'Forme III — L’Orage', color: '#7fd0ff', color2: '#2a4a8a', accent: '#d6f0ff', dur: 8.5 },
+  { n: 4, name: 'La Création', title: 'Forme IV — La Création', color: '#8fe36a', color2: '#2f5a2a', accent: '#d8ff9a', dur: 8.5 },
+  { n: 5, name: 'Le Néant', title: 'Forme V — Le Néant', color: '#b58cff', color2: '#2a1548', accent: '#f2d8ff', dur: 8.5 },
+  { n: 6, name: 'Le Cœur', title: 'Forme VI — Le Cœur', color: '#ff7a9a', color2: '#7a1e3a', accent: '#ffe6a8', dur: 8.0, heart: true },
+];
+export const GOD_HEART_WINDOW = 8.0;
+
+export const GOD_LINES = {
+  intro1: "Mortel... Tu as rassemblé les cinq Armes Originelles et gravi le Mont Émeraude. Je te félicite : bien peu parviennent jusqu'à ma demeure.",
+  intro2: "Je suis GOD, maître de PHYSICIA. Si tu parviens à me vaincre, je t'offrirai une récompense à la hauteur de cet exploit.",
+  intro3: "Alors dis-moi... souhaites-tu me combattre ?",
+  decline: "GOD sourit, calmement : « Sage décision. Reviens quand tu seras prêt, mortel. Je t'attendrai. »",
+  accept1: "GOD : « Tu viens de commettre une grossière erreur. »",
+  accept2: "GOD : « Je suis pratiquement invincible. Ma force est infinie. Ma vitesse est infinie. Mes dégâts sont infinis. »",
+  accept3: "GOD : « Je me téléporte où je veux, et je peux invoquer n'importe quel objet, n'importe quelle créature. Un seul coup direct te réduirait en cendres. »",
+  accept4: "GOD : « Pourtant, il existe une exception. Six formes me composent. Durant la sixième, mon cœur devient accessible. »",
+  accept5: "GOD : « Frappe directement mon cœur, et tu gagneras. Mais tu ne disposes que d'un seul essai. »",
+  failHit: "GOD, parfaitement calme : « Tu as échoué. Ton trépas était prévisible. »",
+  failMiss: "GOD, parfaitement calme : « Tu as manqué mon cœur. Un seul essai t'était accordé... cet échec était prévisible. »",
+  failReclaim: "D'un geste, GOD reprend les cinq Armes Originelles. « Récupère-les, et reviens-moi. Les six formes t'attendront à nouveau. »",
+  win1: "GOD s'agenouille, son corps traversé de lumière : « Tu as touché mon cœur... Tu es digne. »",
+  win2: "GOD te transmet le Cœur de PHYSICIA. « Prends-le. Désormais, c'est toi le nouveau Dieu de cet univers. »",
+};
+
 export const NPC_DIALOGS = {
   elder_forest: [
-    "Bienvenue dans la Forêt d'Émeraude, voyageur. Tu ne portes rien ? C'est ainsi que commencent les légendes.",
-    "Quatre Armes originelles dorment dans les quatre premières nations : la Forêt, la Neige, le Volcan et les Montagnes.",
-    "Réunis-les toutes, puis franchis la Porte Céleste à l'est des montagnes. Le Royaume des Dieux s'ouvrira à toi.",
-    "Commence par fouiller les coffres et les sanctuaires. Le Gardien Sylvestre veille sur l'Épée-Racine, au fond de la forêt.",
+    "Bienvenue dans la Forêt d'Émeraude, voyageur. Ici commence toute légende de PHYSICIA.",
+    "Cinq Armes Originelles dorment dans les cinq régions : Forêt, Neige, Désert, Montagnes et Volcan. Tu peux les visiter dans l'ordre que tu veux.",
+    "Réunis les cinq armes, puis grimpe au sommet du Mont Émeraude, à l'est de la forêt. Là-haut, le portail de GOD s'ouvrira.",
+    "On raconte que GOD possède six formes et qu'un seul coup direct de sa part suffit à tuer. Mais durant la sixième, son cœur devient accessible... et tu n'auras qu'un seul essai.",
   ],
   elder_snow: [
     "La Toundra d'Argent n'épargne pas les imprudents. Couvre-toi... ou trouve une meilleure arme.",
     "Le Colosse de Givre garde la Faux de Givre dans son arène, à l'est. Frappe, recule, recommence.",
+    "Rien ne t'oblige à rester ici : les cinq régions sont ouvertes depuis le début de ton aventure.",
   ],
-  elder_volcano: [
-    "Ici, la terre elle-même brûle. Les mares de lave ne pardonnent pas : saute par-dessus ou contourne-les.",
-    "Le Dragon des Cendres crache des flammes. Sa lame originelle, le Marteau de Magma, vaut chaque brûlure.",
+  elder_desert: [
+    "Le Désert d'Ocre s'étend à perte de vue : dunes, mesas et plateaux arides. La chaleur y est sans pitié.",
+    "Le Colosse des Sables veille sur le Cimeterre du Zénith, au cœur de l'arène de l'est.",
+    "Même si tu échoues devant GOD, souviens-toi : les armes reprennent toujours le chemin de leurs gardiens.",
   ],
   elder_mountains: [
     "Les Monts Célestes touchent presque le ciel. La Hache de l'Orage est tout là-haut, gardée par le Titan des Cimes.",
-    "Une fois les quatre armes en ta possession, la Porte Céleste s'ouvrira. Le Royaume des Dieux n'attend que toi.",
+    "Ces montagnes ne mènent plus au royaume des dieux : la demeure de GOD ne s'ouvre que par le portail du Mont Émeraude, en Forêt d'Émeraude.",
   ],
-  elder_gods: [
-    "Tu as franchi la Porte Céleste... Peu de mortels y parviennent.",
-    "Le Souverain des Dieux siège au bout de ce royaume. Terrasse-le et l'Aetheria entier se souviendra de ton nom.",
+  elder_volcano: [
+    "Ici, la terre elle-même brûle. Les mares de lave ne pardonnent pas : saute par-dessus ou contourne-les.",
+    "Le Dragon des Cendres crache des flammes. Son arme originelle, le Marteau de Magma, vaut chaque brûlure.",
   ],
   blacksmith: [
     "Apporte-moi des Éclats d'éther et je renforcerai ton arme. Chaque amélioration ajoute +3 dégâts.",
   ],
 };
+
+// Mode Sandbox : points de téléportation divine
+export const SANDBOX_SPOTS = [
+  { name: "Forêt d'Émeraude — Clairbois", x: 1200 },
+  { name: "Toundra d'Argent — Hivernel", x: 15100 },
+  { name: "Désert d'Ocre — Mirador", x: 29100 },
+  { name: "Monts Célestes — Hautvent", x: 43100 },
+  { name: "Terre de Braise — Braiseval", x: 57100 },
+  { name: "Sommet du Mont Émeraude", x: FOREST_PEAK_X - 360 },
+  { name: "Demeure de GOD", x: REALM_SPAWN_X },
+];

@@ -1,5 +1,8 @@
 // Assemblage du rendu : caméra, calques du monde, HUD dessiné sur toile, mini-carte et carte
-import { WEAPONS, ORIGINAL_IDS, GATE_X, WORLD_WIDTH, PLAYER_BASE, REGIONS } from './config.js';
+import {
+  WEAPONS, ORIGINAL_IDS, WORLD_WIDTH, REALM_X0, REALM_X1, REALM_EXIT_X, GOD_X, GOD_ARENA,
+  GOD_FORMS, PORTAL_X, ORIGINAL_COLORS, REGIONS,
+} from './config.js';
 import {
   clamp, lerp, hash, groundY, SHRINES, CHESTS, NPCS, VILLAGES, ARENAS, LAVA_POOLS, regionIndexAt,
 } from './world.js';
@@ -10,6 +13,7 @@ import {
   drawFloatingTexts, drawPrompt,
 } from './render-actors.js';
 import { drawEnemy, drawTelegraphs } from './render-enemies.js';
+import { drawGod } from './god.js';
 
 export class Renderer {
   constructor(canvas) {
@@ -77,6 +81,10 @@ export class Renderer {
     drawLava(ctx, view, time);
     drawStructuresBack(ctx, view, time, game);
     drawPropsRange(ctx, view.x0, view.x1, time, true);
+    // GOD trône dans sa demeure (télégraphes et projectiles dessinés avec lui)
+    if (view.x1 > REALM_X0 - 200 && view.x0 < REALM_X1 + 200) {
+      drawGod(ctx, game, time);
+    }
 
     // Objets interactifs du monde
     for (const s of SHRINES) {
@@ -144,6 +152,7 @@ export class Renderer {
     // ── Espace écran ──
     this.drawVignettes(ctx, game, w, h, time);
     if (game.state === 'playing' && !game.input.isTouch) this.drawCrosshair(ctx, game);
+    if (game.state === 'playing' && game.input.isTouch) this.drawAimStick(ctx, game);
     // Fondu de mort / rechargement
     if (game.fade > 0.01) {
       ctx.fillStyle = `rgba(8,6,12,${clamp(game.fade, 0, 1)})`;
@@ -213,6 +222,28 @@ export class Renderer {
     }
   }
 
+  drawAimStick(ctx, game) {
+    const s = game.input.aimStick;
+    const p = game.player;
+    // Repère visuel du stick droit (orientation du bras) autour du joueur
+    const z = game.camera.zoom;
+    const sx = this.w / 2 + (p.x - game.camera.x) * z;
+    const sy = this.h * 0.6 + ((p.y - 58) - game.camera.y) * z;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255,224,150,0.25)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(sx, sy, 46, 0, TAU); ctx.stroke();
+    if (s && s.active) {
+      const len = Math.hypot(s.x, s.y) || 1;
+      const k = Math.min(1, len / 48);
+      const ax = sx + (s.x / len) * 46 * k, ay = sy + (s.y / len) * 46 * k;
+      ctx.strokeStyle = 'rgba(255,232,170,0.85)'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ax, ay); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,240,200,0.95)';
+      ctx.beginPath(); ctx.arc(ax, ay, 7, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  }
+
   drawCrosshair(ctx, game) {
     const m = game.input.mouse;
     const x = m.x, y = m.y;
@@ -237,8 +268,8 @@ export class Renderer {
     const x0 = p.x - span / 2, x1 = p.x + span / 2;
     const mx = (x) => ((x - x0) / span) * W;
     ctx.clearRect(0, 0, W, H);
-    // fond régions
-    for (let r = 0; r < 5; r++) {
+    // fond régions (5 régions + demeure de GOD)
+    for (let r = 0; r < 6; r++) {
       const R = REGIONS[r];
       if (R.x1 < x0 || R.x0 > x1) continue;
       const g = ctx.createLinearGradient(0, 0, 0, H);
@@ -281,10 +312,24 @@ export class Renderer {
       ctx.fillStyle = '#ffe6b0';
       ctx.beginPath(); ctx.moveTo(vx - 4, vy); ctx.lineTo(vx - 4, vy - 4); ctx.lineTo(vx, vy - 8); ctx.lineTo(vx + 4, vy - 4); ctx.lineTo(vx + 4, vy); ctx.closePath(); ctx.fill();
     }
-    // porte
-    if (GATE_X > x0 && GATE_X < x1) {
+    // portail de GOD / demeure divine
+    if (PORTAL_X > x0 && PORTAL_X < x1) {
       ctx.fillStyle = game.gateOpen() ? '#ffe07a' : '#c79bff';
-      ctx.fillRect(mx(GATE_X) - 1.5, 2, 3, H - 4);
+      ctx.fillRect(mx(PORTAL_X) - 1.5, 2, 3, H - 4);
+    }
+    if (GOD_X > x0 - 400 && GOD_X < x1 + 400) {
+      const gx = mx(GOD_X), gy = yMap(groundY(GOD_X));
+      ctx.save();
+      ctx.fillStyle = game.godDefeated ? 'rgba(143,227,176,0.9)' : '#ffe07a';
+      ctx.strokeStyle = '#3a2410'; ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * TAU - Math.PI / 2, rr2 = i % 2 ? 3 : 6.5;
+        const px = gx + Math.cos(a) * rr2, py = gy - 4 + Math.sin(a) * rr2;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.restore();
     }
     // sanctuaires
     for (const s of SHRINES) {
@@ -324,7 +369,8 @@ export class Renderer {
     }
     ctx.clearRect(0, 0, W, H);
     ctx.drawImage(this.mapBase, 0, 0, W, H);
-    const mapX = (x) => (x / WORLD_WIDTH) * W;
+    const TOTAL = REALM_X1;
+    const mapX = (x) => (x / TOTAL) * W;
     const mapY = (gy) => 34 + ((clamp(gy, 270, 830) - 270) / 560) * (H - 68) * 0.62 + 24;
     // coffres non ouverts
     for (const c of CHESTS) {
@@ -358,6 +404,24 @@ export class Renderer {
         ctx.fillStyle = '#2a1a10'; ctx.font = 'bold 12px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
         ctx.fillText(taken ? '✓' : '!', 0, 1);
       }
+      ctx.restore();
+    }
+    // Demeure de GOD : état du combat final
+    {
+      const gx = mapX(GOD_X), gy = mapY(groundY(GOD_X));
+      ctx.save();
+      ctx.translate(gx, gy - 24);
+      ctx.fillStyle = game.godDefeated ? '#8fe3b0' : '#ff7a9a';
+      ctx.strokeStyle = '#2a1020'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const a = (i / 10) * TAU - Math.PI / 2, r2 = i % 2 ? 5 : 10;
+        const qx = Math.cos(a) * r2, qy = Math.sin(a) * r2;
+        if (i === 0) ctx.moveTo(qx, qy); else ctx.lineTo(qx, qy);
+      }
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#2a1020'; ctx.font = 'bold 10px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(game.godDefeated ? '✓' : '!', 0, 1);
       ctx.restore();
     }
     // joueur

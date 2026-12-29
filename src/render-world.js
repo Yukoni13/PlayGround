@@ -1,5 +1,7 @@
 // Rendu du décor : sol, lave, végétation et structures procédurales
-import { REGIONS, GATE_X, ORIGINAL_IDS, WORLD_WIDTH, WEAPONS } from './config.js';
+import {
+  REGIONS, PORTAL_X, ORIGINAL_COLORS, WORLD_WIDTH, REALM_X0, REALM_X1, REALM_EXIT_X, WEAPONS,
+} from './config.js';
 import {
   clamp, lerp, hash, hash2, groundY, getProps, LAVA_POOLS, VILLAGES, ARENAS, SHRINES, CHESTS, NPCS,
   regionIndexAt, lavaAt,
@@ -33,12 +35,18 @@ export function drawGround(ctx, view, pal, cam, time) {
     const d = 26 + hash(c * 3.1) * 120;
     if (gy + d > yBottom) continue;
     const h = hash(c * 5.3);
-    if (reg === 2) {
-      ctx.strokeStyle = `rgba(255,${90 + Math.floor(h * 60)},40,${0.12 + h * 0.2})`;
+    if (reg === 4) {
+      // volcan : fissures incandescentes dans la roche sombre
+      ctx.strokeStyle = `rgba(255,${90 + Math.floor(h * 60)},40,${0.16 + h * 0.26})`;
       ctx.beginPath(); ctx.moveTo(cx - 14, gy + d); ctx.lineTo(cx + 4, gy + d + 8); ctx.lineTo(cx + 20, gy + d - 4); ctx.stroke();
-    } else if (reg === 4) {
-      ctx.strokeStyle = `rgba(255,224,150,${0.12 + h * 0.18})`;
+    } else if (reg === 2) {
+      // désert : ondulations de grès et de sable
+      ctx.strokeStyle = `rgba(255,224,150,${0.14 + h * 0.2})`;
       ctx.beginPath(); ctx.moveTo(cx - 18, gy + d + 4); ctx.quadraticCurveTo(cx, gy + d - 10, cx + 22, gy + d + 6); ctx.stroke();
+    } else if (reg === 5) {
+      // demeure de GOD : veines de marbre doré
+      ctx.strokeStyle = `rgba(255,232,160,${0.16 + h * 0.2})`;
+      ctx.beginPath(); ctx.moveTo(cx - 16, gy + d + 6); ctx.quadraticCurveTo(cx, gy + d - 8, cx + 18, gy + d + 4); ctx.stroke();
     } else {
       ctx.fillStyle = reg === 1 ? `rgba(255,255,255,${0.1 + h * 0.1})` : 'rgba(0,0,0,0.14)';
       ellipse(ctx, cx, gy + d, 8 + h * 16, 3 + h * 4); ctx.fill();
@@ -70,14 +78,23 @@ export function drawGround(ctx, view, pal, cam, time) {
     } else if (reg === 1) {
       ctx.fillStyle = 'rgba(255,255,255,0.85)';
       ellipse(ctx, cx, gy - 3, 9 + h * 9, 3.5 + h * 2); ctx.fill();
-    } else if (reg === 2 && h > 0.45) {
-      ctx.strokeStyle = 'rgba(255,140,60,0.55)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.moveTo(cx - 8, gy + 8); ctx.lineTo(cx + 3, gy + 2); ctx.lineTo(cx + 10, gy + 10); ctx.stroke();
+    } else if (reg === 2) {
+      ctx.fillStyle = h > 0.5 ? 'rgba(244,195,93,0.85)' : 'rgba(255,227,154,0.7)';
+      ellipse(ctx, cx, gy - 2, 8 + h * 12, 2.4 + h * 1.6); ctx.fill();
     } else if (reg === 3) {
       ctx.fillStyle = 'rgba(235,244,255,0.85)';
       ellipse(ctx, cx, gy - 4, 10 + h * 12, 4 + h * 2); ctx.fill();
+    } else if (reg === 4) {
+      if (h > 0.35) {
+        ctx.strokeStyle = 'rgba(255,140,60,0.6)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(cx - 8, gy + 8); ctx.lineTo(cx + 3, gy + 2); ctx.lineTo(cx + 10, gy + 10); ctx.stroke();
+      }
+      if (h > 0.72) {
+        ctx.fillStyle = 'rgba(255,170,80,0.7)';
+        circle(ctx, cx + 6, gy - 4, 1.8); ctx.fill();
+      }
     } else {
-      ctx.fillStyle = 'rgba(255,232,170,0.75)';
+      ctx.fillStyle = 'rgba(255,232,170,0.8)';
       circle(ctx, cx, gy - 4, 1.6 + h * 1.6); ctx.fill();
     }
   }
@@ -162,6 +179,12 @@ function drawProp(ctx, p, time) {
     case 'ice_spike': drawIceSpike(ctx, sw, 1); break;
     case 'dead_tree': drawDeadTree(ctx, sw, false); break;
     case 'dead_tree2': drawDeadTree(ctx, sw, true); break;
+    // Désert
+    case 'cactus': drawCactus(ctx, sw, p.seed); break;
+    case 'palm': drawPalm(ctx, sw, p.seed); break;
+    case 'sandstone_arch': drawSandstoneArch(ctx, sw, time); break;
+    case 'sandstone_spire': drawSandstoneSpire(ctx, p.seed); break;
+    case 'desert_rock': drawDesertRock(ctx, p.seed); break;
     case 'snow_rock': drawRock(ctx, 26, 18, '#9fb3cc', '#6e86a6', '#ffffff', p.seed); break;
     case 'basalt_spire': drawBasalt(ctx, sw, time); break;
     case 'lavarock': drawLavaRock(ctx, p.seed, time); break;
@@ -187,6 +210,11 @@ function drawProp(ctx, p, time) {
     case 'alpine_grass': drawGrass(ctx, sw, '#8ea0a8', '#e8f1f8', 4, 16); break;
     case 'flower_blue': drawFlower(ctx, sw, '#7fb4ff', '#fff0a0'); break;
     case 'snow_patch': ellipse(ctx, 0, -2, 20, 5); ctx.fillStyle = 'rgba(245,251,255,0.9)'; ctx.fill(); break;
+    case 'sand_grass': drawGrass(ctx, sw, '#c98a3a', '#ffe39a', 5, 16); break;
+    case 'sand_rock': drawRock(ctx, 15, 10, '#e0aa5c', '#a56b32', '#ffe0a0', p.seed); break;
+    case 'desert_flower': drawFlower(ctx, sw, '#ff9a5a', '#fff0c0'); break;
+    case 'dry_bush': drawDryBush(ctx, sw); break;
+    case 'skull_bone': drawSkullBone(ctx, p.seed); break;
     case 'gold_flower': drawFlower(ctx, sw, '#ffe07a', '#ffffff'); break;
     case 'marble_rock': drawRock(ctx, 15, 11, '#f0e6ff', '#b8a4d8', '#fff8e0', p.seed); break;
     case 'gold_grass': drawGrass(ctx, sw, '#d9b65a', '#fff0b0', 4, 17); break;
@@ -349,6 +377,144 @@ function drawDeadTree(ctx, sw, ember) {
     ctx.strokeStyle = 'rgba(255,120,50,0.5)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.moveTo(-3, -20); ctx.lineTo(2, -44); ctx.lineTo(-1, -66); ctx.stroke();
   }
+}
+
+// ─────────────────────────── DÉCOR DU DÉSERT ───────────────────────────
+function drawCactus(ctx, sw, seed) {
+  const g = ctx.createLinearGradient(-14, 0, 16, 0);
+  g.addColorStop(0, '#2f6a3c'); g.addColorStop(0.5, '#4f9a52'); g.addColorStop(1, '#2c5e38');
+  const h = 72 + seed * 26;
+  // tronc
+  ctx.fillStyle = g;
+  rr(ctx, -10, -h, 20, h, 10); ctx.fill();
+  // bras
+  ctx.save(); ctx.translate(-10, -h * 0.62); ctx.rotate(Math.sin(sw * 0.5) * 0.02);
+  rr(ctx, -22, 0, 22, 11, 5); ctx.fill();
+  rr(ctx, -24, -26, 12, 36, 6); ctx.fill();
+  ctx.restore();
+  ctx.save(); ctx.translate(10, -h * 0.48); ctx.rotate(-Math.sin(sw * 0.5) * 0.02);
+  rr(ctx, 0, 0, 22, 11, 5); ctx.fill();
+  rr(ctx, 12, -22, 12, 32, 6); ctx.fill();
+  ctx.restore();
+  // côtes
+  ctx.strokeStyle = 'rgba(20,50,30,0.35)'; ctx.lineWidth = 1.6;
+  for (const fx of [-4, 0, 4]) { ctx.beginPath(); ctx.moveTo(fx, -h + 8); ctx.lineTo(fx, -4); ctx.stroke(); }
+  // fleur
+  ctx.fillStyle = '#ff8fb0';
+  circle(ctx, 0, -h - 2, 4); ctx.fill();
+  ctx.fillStyle = '#ffe27a';
+  circle(ctx, 0, -h - 2, 1.8); ctx.fill();
+}
+
+function drawPalm(ctx, sw, seed) {
+  // tronc courbé
+  const lean = (seed - 0.5) * 34;
+  ctx.strokeStyle = '#8a5a2e'; ctx.lineWidth = 11; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(0, 0); ctx.quadraticCurveTo(lean * 0.4, -70, lean, -150); ctx.stroke();
+  ctx.strokeStyle = '#6b4420'; ctx.lineWidth = 3;
+  for (let i = 1; i <= 6; i++) {
+    const t = i / 7;
+    const px = lean * t * t, py = -150 * t;
+    ctx.beginPath(); ctx.moveTo(px - 6, py); ctx.lineTo(px + 6, py - 2); ctx.stroke();
+  }
+  // palmes
+  ctx.save(); ctx.translate(lean, -152); ctx.rotate(sw * 0.06);
+  const cols = ['#2f7a3e', '#3f964a', '#58b25a'];
+  for (let i = 0; i < 7; i++) {
+    const a = -Math.PI * 0.95 + (i / 6) * Math.PI * 0.9 + Math.sin(i * 2.1 + seed * 6) * 0.12;
+    const len = 62 + (i % 2) * 16;
+    const ex = Math.cos(a) * len, ey = Math.sin(a) * len * 0.72 + 10;
+    ctx.fillStyle = cols[i % 3];
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(Math.cos(a) * len * 0.5, Math.sin(a) * len * 0.3 - 16, ex, ey);
+    ctx.quadraticCurveTo(Math.cos(a) * len * 0.55, Math.sin(a) * len * 0.45 + 8, 0, 4);
+    ctx.closePath(); ctx.fill();
+  }
+  // noix de coco
+  ctx.fillStyle = '#5a3a1c';
+  circle(ctx, -5, 4, 5); ctx.fill(); circle(ctx, 6, 5, 4.4); ctx.fill();
+  ctx.restore();
+}
+
+function drawSandstoneSpire(ctx, seed) {
+  const h = 92 + seed * 60;
+  const layers = ['#a55b28', '#c97a36', '#e09a4c', '#f0b968'];
+  const steps = 4;
+  for (let i = 0; i < steps; i++) {
+    const t = i / steps;
+    const w = 30 - t * 18;
+    const sx = (hash(seed * 9.1 + i * 3.3) - 0.5) * 12;
+    ctx.fillStyle = layers[(i + Math.floor(seed * 4)) % layers.length];
+    rr(ctx, sx - w / 2, -h * ((i + 1) / steps), w, h / steps + 4, 5); ctx.fill();
+  }
+  // chapeau de grès
+  ctx.fillStyle = '#c97a36';
+  rr(ctx, -15, -h - 10, 30, 12, 4); ctx.fill();
+  // ombre portée
+  ctx.fillStyle = 'rgba(80,40,14,0.22)';
+  rr(ctx, 2, -h * 0.7, 12, h * 0.7, 4); ctx.fill();
+}
+
+function drawSandstoneArch(ctx, sw, time) {
+  const g = ctx.createLinearGradient(0, 0, 0, -170);
+  g.addColorStop(0, '#9a5226'); g.addColorStop(0.5, '#cf7f38'); g.addColorStop(1, '#f0b764');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.moveTo(-92, 0); ctx.lineTo(-80, -120);
+  ctx.quadraticCurveTo(-62, -168, 0, -176);
+  ctx.quadraticCurveTo(62, -168, 80, -120);
+  ctx.lineTo(92, 0); ctx.lineTo(62, 0); ctx.lineTo(54, -112);
+  ctx.quadraticCurveTo(40, -142, 0, -146);
+  ctx.quadraticCurveTo(-40, -142, -54, -112);
+  ctx.lineTo(-62, 0); ctx.closePath(); ctx.fill();
+  // strates
+  ctx.strokeStyle = 'rgba(120,60,24,0.35)'; ctx.lineWidth = 3;
+  for (let i = 0; i < 4; i++) {
+    const y = -24 - i * 26;
+    ctx.beginPath(); ctx.moveTo(-86 + i * 3, y); ctx.lineTo(-64 + i * 2, y + 4); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(86 - i * 3, y); ctx.lineTo(64 - i * 2, y + 4); ctx.stroke();
+  }
+  // lumière dorée sous l'arche
+  const gl = ctx.createRadialGradient(0, -70, 4, 0, -70, 80);
+  gl.addColorStop(0, `rgba(255,224,150,${0.16 + 0.05 * Math.sin(time * 1.2)})`); gl.addColorStop(1, 'rgba(255,224,150,0)');
+  ctx.fillStyle = gl; ellipse(ctx, 0, -76, 56, 62); ctx.fill();
+}
+
+function drawDesertRock(ctx, seed) {
+  ctx.fillStyle = '#9a5c2c';
+  poly(ctx, [[-26, 0], [-22, -16], [-8, -28], [12, -24], [26, -10], [24, 0]]); ctx.fill();
+  ctx.fillStyle = '#c98340';
+  poly(ctx, [[-19, -4], [-15, -16], [-4, -24], [10, -20], [16, -8], [2, -2]]); ctx.fill();
+  ctx.fillStyle = '#e8b264'; ctx.globalAlpha = 0.65;
+  poly(ctx, [[-12, -14], [-5, -21], [5, -19], [-2, -12]]); ctx.fill();
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = 'rgba(110,58,24,0.4)'; ctx.lineWidth = 1.6;
+  ctx.beginPath(); ctx.moveTo(-14, -9); ctx.lineTo(12, -7); ctx.stroke();
+}
+
+function drawDryBush(ctx, sw) {
+  ctx.strokeStyle = '#8a6a36'; ctx.lineWidth = 2; ctx.lineCap = 'round';
+  for (let i = -2; i <= 2; i++) {
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(i * 6, -10, i * 13 + sw * 2, -20 + Math.abs(i) * 3);
+    ctx.stroke();
+  }
+  ctx.fillStyle = '#c99a4a';
+  for (let i = -1; i <= 1; i++) { circle(ctx, i * 8 + sw * 2, -18, 1.8); ctx.fill(); }
+}
+
+function drawSkullBone(ctx, seed) {
+  ctx.strokeStyle = '#efe4c8'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(-14, -2); ctx.lineTo(14, -7); ctx.stroke();
+  ctx.fillStyle = '#f5ecd4';
+  ellipse(ctx, 16, -9, 9, 7); ctx.fill();
+  ctx.fillStyle = '#4a3a28';
+  circle(ctx, 13, -10, 2); ctx.fill(); circle(ctx, 19, -9, 1.8); ctx.fill();
+  ctx.strokeStyle = '#b8a888'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(21, -14); ctx.lineTo(24, -20); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(16, -15); ctx.lineTo(17, -21); ctx.stroke();
 }
 
 function drawBasalt(ctx, sw, time) {
@@ -530,9 +696,77 @@ export function drawStructuresBack(ctx, view, time, game) {
     const boss = game.bossDefeated.has(a.id);
     drawArenaDecor(ctx, a, gy, time, boss);
   }
-  // Porte céleste
-  if (GATE_X + 900 > view.x0 && GATE_X - 900 < view.x1) {
-    drawGate(ctx, GATE_X, game.gateOpen(), game, time);
+  // Portail céleste au sommet du Mont Émeraude (Forêt)
+  if (PORTAL_X + 900 > view.x0 && PORTAL_X - 900 < view.x1) {
+    drawPortal(ctx, PORTAL_X, game.gateOpen(), game, time);
+  }
+  // Demeure de GOD : colonnade, arches et portail de retour
+  if (view.x1 > REALM_X0 - 400 && view.x0 < REALM_X1 + 400) {
+    drawRealmDecor(ctx, view, time, game);
+  }
+}
+
+function drawRealmDecor(ctx, view, time, game) {
+  const gy = groundY((REALM_X0 + REALM_X1) / 2);
+  // arches célestes en arrière-plan
+  for (const ax of [71560, 72520, 74480, 75360]) {
+    if (ax + 260 < view.x0 || ax - 260 > view.x1) continue;
+    ctx.save();
+    ctx.translate(ax, gy);
+    const g = ctx.createLinearGradient(0, -420, 0, 0);
+    g.addColorStop(0, 'rgba(255,244,214,0.85)'); g.addColorStop(0.6, 'rgba(199,176,240,0.7)'); g.addColorStop(1, 'rgba(120,92,180,0.55)');
+    ctx.fillStyle = g;
+    ctx.fillRect(-92, -330, 26, 330); ctx.fillRect(66, -330, 26, 330);
+    ctx.beginPath(); ctx.arc(0, -330, 92, Math.PI, 0); ctx.arc(0, -330, 66, 0, Math.PI, true); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#ffe6a8';
+    star(ctx, 0, -346, 16, 4, 0.35, time * 0.25); ctx.fill();
+    ctx.fillStyle = 'rgba(255,238,190,0.85)';
+    ctx.fillRect(-100, -12, 42, 12); ctx.fillRect(58, -12, 42, 12);
+    ctx.restore();
+  }
+  // colonnes dorées
+  for (let i = 0; i < 7; i++) {
+    const cx = REALM_X0 + 460 + i * 880;
+    if (cx < view.x0 - 80 || cx > view.x1 + 80) continue;
+    ctx.save(); ctx.translate(cx, groundY(cx));
+    const g = ctx.createLinearGradient(-15, 0, 15, 0);
+    g.addColorStop(0, '#b9a2e0'); g.addColorStop(0.5, '#fff6e6'); g.addColorStop(1, '#a48ccc');
+    ctx.fillStyle = g; ctx.fillRect(-15, -250, 30, 245);
+    ctx.fillStyle = '#ffe3a0'; rr(ctx, -22, -266, 44, 16, 4); ctx.fill(); rr(ctx, -22, -18, 44, 18, 4); ctx.fill();
+    ctx.fillStyle = `rgba(255,224,140,${0.55 + 0.3 * Math.sin(time * 1.8 + i)})`;
+    star(ctx, 0, -292, 9, 4, 0.35, time * 0.4 + i); ctx.fill();
+    ctx.restore();
+  }
+  // Portail de retour vers PHYSICIA
+  if (REALM_EXIT_X + 260 > view.x0 && REALM_EXIT_X - 260 < view.x1) {
+    const ex = REALM_EXIT_X, ey = groundY(ex);
+    ctx.save();
+    ctx.translate(ex, ey);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const hg = ctx.createRadialGradient(0, -110, 8, 0, -110, 170);
+    hg.addColorStop(0, 'rgba(190,240,255,0.42)'); hg.addColorStop(1, 'rgba(150,210,255,0)');
+    ctx.fillStyle = hg; ellipse(ctx, 0, -110, 150, 160); ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = '#e9dcf6'; rr(ctx, -46, -10, 92, 12, 4); ctx.fill();
+    ctx.fillStyle = '#b7a6d8'; rr(ctx, -58, -2, 116, 10, 4); ctx.fill();
+    const pg = ctx.createLinearGradient(0, -210, 0, 0);
+    pg.addColorStop(0, '#fff6e0'); pg.addColorStop(1, '#9f8ad0');
+    ctx.strokeStyle = pg; ctx.lineWidth = 13; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.ellipse(0, -112, 32, 96, 0, 0, TAU); ctx.stroke();
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const pg2 = ctx.createLinearGradient(0, -206, 0, -18);
+    pg2.addColorStop(0, 'rgba(200,245,255,0.85)'); pg2.addColorStop(0.5, 'rgba(160,170,255,0.55)'); pg2.addColorStop(1, 'rgba(255,225,160,0.8)');
+    ctx.fillStyle = pg2; ellipse(ctx, 0, -112, 24, 88); ctx.fill();
+    for (let i = 0; i < 5; i++) {
+      const t = (time * 0.5 + i * 0.2) % 1;
+      ctx.strokeStyle = `rgba(255,255,255,${(1 - t) * 0.6})`; ctx.lineWidth = 2;
+      const sx = Math.sin(t * 6 + i * 2) * 16;
+      ctx.beginPath(); ctx.moveTo(sx, -24 - t * 160); ctx.lineTo(sx + Math.sin(t * 9 + i) * 6, -40 - t * 160); ctx.stroke();
+    }
+    ctx.restore();
+    ctx.fillStyle = '#ffe6a8'; ctx.font = 'bold 12px Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillText('Retour', 0, 22);
+    ctx.restore();
   }
 }
 
@@ -540,7 +774,7 @@ export function drawArenaSeals(ctx, view, time, game) {
   for (const a of ARENAS) {
     if (a.x + a.hw < view.x0 || a.x - a.hw > view.x1) continue;
     const gy = a.y;
-    const c = a.region === 0 ? 'rgba(160,240,120,' : a.region === 1 ? 'rgba(150,220,255,' : a.region === 2 ? 'rgba(255,140,70,' : a.region === 3 ? 'rgba(255,215,150,' : 'rgba(255,225,140,';
+    const c = a.region === 0 ? 'rgba(160,240,120,' : a.region === 1 ? 'rgba(150,220,255,' : a.region === 2 ? 'rgba(255,196,96,' : a.region === 3 ? 'rgba(205,225,255,' : 'rgba(255,130,64,';
     ctx.save();
     ctx.strokeStyle = c + '0.35)'; ctx.lineWidth = 4;
     ellipse(ctx, a.x, gy + 4, a.hw * 0.82, 13); ctx.stroke();
@@ -560,16 +794,17 @@ function drawHouse(ctx, x, region, seed, time) {
   ctx.save();
   ctx.translate(x, gy);
   const palettes = [
-    { wall: '#e9dfc6', beam: '#6b4a30', roof: '#4a7c46', roof2: '#35603a', door: '#6b452a' },
-    { wall: '#cfc0b2', beam: '#5c4a3e', roof: '#eef5ff', roof2: '#b9cde6', door: '#6b4a3a' },
-    { wall: '#4c343a', beam: '#241419', roof: '#2f1d22', roof2: '#1e1216', door: '#2a161c' },
-    { wall: '#a5825e', beam: '#4a3628', roof: '#6f5040', roof2: '#4a3428', door: '#3f2a1c' },
+    { wall: '#e9dfc6', beam: '#6b4a30', roof: '#4a7c46', roof2: '#35603a', door: '#6b452a' }, // Forêt
+    { wall: '#cfc0b2', beam: '#5c4a3e', roof: '#eef5ff', roof2: '#b9cde6', door: '#6b4a3a' }, // Neige
+    { wall: '#e2b877', beam: '#7a4a24', roof: '#c07a3c', roof2: '#8f5326', door: '#6b4222' }, // Désert
+    { wall: '#b4b8c4', beam: '#4a4a56', roof: '#6b7488', roof2: '#464e60', door: '#3f3a34' }, // Montagnes
+    { wall: '#5a3a3e', beam: '#2a181e', roof: '#3a2228', roof2: '#241418', door: '#2a161c' }, // Volcan
   ];
-  const c = palettes[region];
+  const c = palettes[region] || palettes[0];
   const W = 146, H = 92;
   const base = region === 3 ? 20 : 0;
   // socle
-  ctx.fillStyle = region === 3 ? '#6e7784' : region === 2 ? '#3a2529' : '#8a7a68';
+  ctx.fillStyle = region === 3 ? '#6e7784' : region === 4 ? '#3a2228' : region === 2 ? '#9a6a38' : '#8a7a68';
   rr(ctx, -W / 2 - 6, -base - 8, W + 12, base + 10, 3); ctx.fill();
   // murs
   const wg = ctx.createLinearGradient(0, -H - base, 0, 0);
@@ -611,10 +846,10 @@ function drawHouse(ctx, x, region, seed, time) {
   // cheminée
   ctx.fillStyle = c.beam; rr(ctx, 28, -H - base - roofH + 12, 20, 46, 2); ctx.fill();
   ctx.fillStyle = '#4a3a34'; rr(ctx, 24, -H - base - roofH + 8, 28, 8, 2); ctx.fill();
-  if (region === 2 || region === 3) {
+  if (region === 3 || region === 4) {
     for (let i = 0; i < 3; i++) {
       const t = (time * 0.25 + i * 0.33 + seed * 0.2) % 1;
-      ctx.fillStyle = region === 2 ? `rgba(255,130,60,${(1 - t) * 0.45})` : `rgba(230,235,245,${(1 - t) * 0.4})`;
+      ctx.fillStyle = region === 4 ? `rgba(255,130,60,${(1 - t) * 0.5})` : `rgba(230,235,245,${(1 - t) * 0.4})`;
       circle(ctx, 38 + Math.sin(t * 5 + i) * 8, -H - base - roofH - 2 - t * 50, 5 + t * 10); ctx.fill();
     }
   }
@@ -650,8 +885,8 @@ function drawWell(ctx, x, region) {
 }
 
 function drawArenaDecor(ctx, a, gy, time, defeated) {
-  const cols = ['#c9b27a', '#d7e6f5', '#4a2c30', '#8b93a2', '#f4e8c8'];
-  const glows = ['#b6f07a', '#bfe9ff', '#ff9a4a', '#ffd9a0', '#ffe07a'];
+  const cols = ['#c9b27a', '#d7e6f5', '#e2b46a', '#8b93a2', '#4a3238'];
+  const glows = ['#b6f07a', '#bfe9ff', '#ffb347', '#ffd9a0', '#ff8a3d'];
   const col = cols[a.region], gl = glows[a.region];
   ctx.save();
   for (const off of [-0.84, -0.55, 0.55, 0.84]) {
@@ -721,18 +956,29 @@ function drawRuinColumn(ctx, x, gy, col, glowCol, h, time) {
 }
 function shadeHex(h, f) { const c = hexToRgbSimple(h); return `rgb(${Math.round(c[0] * f)},${Math.round(c[1] * f)},${Math.round(c[2] * f)})`; }
 
-// ─────────────────────────── PORTE CÉLESTE ───────────────────────────
-function drawGate(ctx, gx, open, game, time) {
+// ─────────────────────────── PORTAIL CÉLESTE (SOMMET DU MONT ÉMERAUDE) ───────────────────────────
+function drawPortal(ctx, gx, open, game, time) {
   const gy = groundY(gx);
   ctx.save();
   ctx.translate(gx, gy);
-  const H = 560;
+  const H = 430;
   // halo
   if (open) {
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    const hg = ctx.createRadialGradient(0, -260, 20, 0, -260, 380);
+    const hg = ctx.createRadialGradient(0, -210, 20, 0, -210, 330);
     hg.addColorStop(0, 'rgba(255,235,170,0.55)'); hg.addColorStop(0.5, 'rgba(255,210,120,0.18)'); hg.addColorStop(1, 'rgba(255,210,120,0)');
-    ctx.fillStyle = hg; ctx.fillRect(-420, -680, 840, 840);
+    ctx.fillStyle = hg; ctx.fillRect(-380, -560, 760, 760);
+    // colonne de lumière montant vers le ciel
+    const beam = ctx.createLinearGradient(0, -H, 0, -H - 720);
+    beam.addColorStop(0, 'rgba(255,238,180,0.4)'); beam.addColorStop(1, 'rgba(255,238,180,0)');
+    ctx.fillStyle = beam;
+    poly(ctx, [[-34, -H + 26], [34, -H + 26], [120, -H - 720], [-120, -H - 720]]); ctx.fill();
+    ctx.restore();
+  } else {
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    const hg = ctx.createRadialGradient(0, -200, 20, 0, -200, 250);
+    hg.addColorStop(0, 'rgba(170,130,255,0.16)'); hg.addColorStop(1, 'rgba(170,130,255,0)');
+    ctx.fillStyle = hg; ctx.fillRect(-280, -500, 560, 560);
     ctx.restore();
   }
   // marches
@@ -765,6 +1011,10 @@ function drawGate(ctx, gx, open, game, time) {
   ctx.fillStyle = '#ffe2a0';
   star(ctx, 0, -H - 40, 24, 6, 0.42, time * 0.2); ctx.fill();
   if (open) { glow(ctx, '#ffe08a', 26); circle(ctx, 0, -H - 40, 12); ctx.fill(); noGlow(ctx); }
+  // inscription au fronton
+  ctx.fillStyle = open ? 'rgba(255,246,214,0.95)' : 'rgba(230,220,245,0.6)';
+  ctx.font = 'bold 11px Georgia, serif'; ctx.textAlign = 'center';
+  ctx.fillText('PORTAIL DE GOD', 0, -H - 66);
 
   // vantail / portail
   if (open) {
@@ -796,18 +1046,17 @@ function drawGate(ctx, gx, open, game, time) {
     // barrière magique
     ctx.strokeStyle = `rgba(190,150,255,${0.3 + 0.15 * Math.sin(time * 3)})`; ctx.lineWidth = 3;
     rr(ctx, -34, -H + 36, 68, H - 64, 30); ctx.stroke();
-    // cadenas / sceaux des 4 armes originelles
-    const n = game.originalsOwnedCount ? game.originalsOwnedCount() : 0;
-    for (let i = 0; i < 4; i++) {
-      const sy = -110 - i * 92;
+    // cadenas / sceaux des cinq Armes Originelles
+    for (let i = 0; i < 5; i++) {
+      const sy = -58 - i * 70;
       const has = game.originalFlags ? game.originalFlags[i] : false;
-      const col = ['#b8ff8a', '#c9f4ff', '#ff9a4a', '#e9ddff'][i];
+      const col = ORIGINAL_COLORS[i];
       ctx.save();
       if (has) { glow(ctx, col, 14); }
       ctx.fillStyle = has ? col : 'rgba(255,255,255,0.08)';
       ctx.strokeStyle = has ? '#ffffff' : 'rgba(255,255,255,0.22)'; ctx.lineWidth = 2;
-      poly(ctx, [[0, sy - 17], [14, sy], [0, sy + 17], [-14, sy]]); ctx.fill(); ctx.stroke();
-      if (has) { ctx.fillStyle = 'rgba(30,20,40,0.55)'; star(ctx, 0, sy, 7, 4, 0.35, 0); ctx.fill(); }
+      poly(ctx, [[0, sy - 15], [12, sy], [0, sy + 15], [-12, sy]]); ctx.fill(); ctx.stroke();
+      if (has) { ctx.fillStyle = 'rgba(30,20,40,0.55)'; star(ctx, 0, sy, 6, 4, 0.35, 0); ctx.fill(); }
       ctx.restore();
     }
   }
@@ -824,11 +1073,12 @@ export function drawWorldMapStatic(canvas) {
   ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
 
   const top = 34, bottom = H - 34;
-  const mapX = (x) => (x / WORLD_WIDTH) * W;
+  const TOTAL = REALM_X1;
+  const mapX = (x) => (x / TOTAL) * W;
   const mapY = (gy) => top + ((clamp(gy, 270, 830) - 270) / 560) * (bottom - top) * 0.62 + 24;
 
-  // bandes de régions
-  for (let r = 0; r < 5; r++) {
+  // bandes de régions (les 5 régions + la Demeure de GOD)
+  for (let r = 0; r < 6; r++) {
     const R = REGIONS[r];
     const x0 = mapX(R.x0), x1 = mapX(R.x1);
     const g = ctx.createLinearGradient(0, top, 0, bottom);
@@ -839,7 +1089,7 @@ export function drawWorldMapStatic(canvas) {
     ctx.beginPath(); ctx.moveTo(x1, top); ctx.lineTo(x1, bottom); ctx.stroke();
   }
   // terrain
-  for (let r = 0; r < 5; r++) {
+  for (let r = 0; r < 6; r++) {
     const R = REGIONS[r];
     const x0 = R.x0, x1 = R.x1;
     ctx.save();
@@ -858,8 +1108,9 @@ export function drawWorldMapStatic(canvas) {
     // petits motifs
     ctx.fillStyle = rgba(R.accent, 0.35);
     for (let i = 0; i < 26; i++) {
-      const px = mapX(x0 + ((i * 7919 + r * 131) % (x1 - x0)));
-      const py = mapY(groundY(px / W * WORLD_WIDTH)) + 6 + (i % 5) * 5;
+      const wx = x0 + ((i * 7919 + r * 131) % Math.max(1, x1 - x0));
+      const px = mapX(wx);
+      const py = mapY(groundY(wx)) + 6 + (i % 5) * 5;
       ctx.beginPath(); ctx.arc(px, py, 1.5, 0, TAU); ctx.fill();
     }
     ctx.restore();
@@ -871,7 +1122,7 @@ export function drawWorldMapStatic(canvas) {
     const py = mapY(groundY(p.cx));
     ctx.fillRect(px0, py - 1, Math.max(2, px1 - px0), 4);
   }
-  // villages, arènes, sanctuaires
+  // villages, arènes
   for (const v of VILLAGES) {
     const px = mapX(v.x), py = mapY(groundY(v.x));
     ctx.fillStyle = '#ffe6b0'; ctx.strokeStyle = '#2a1d14'; ctx.lineWidth = 1.5;
@@ -884,20 +1135,39 @@ export function drawWorldMapStatic(canvas) {
     ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.ellipse(px, py, 12, 5, 0, 0, TAU); ctx.stroke();
   }
-  // porte
-  const gxp = mapX(GATE_X), gyp = mapY(450);
-  ctx.strokeStyle = '#ffe08a'; ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.moveTo(gxp, gyp - 46); ctx.lineTo(gxp, gyp + 6); ctx.stroke();
-  ctx.fillStyle = '#ffe08a'; ctx.font = 'bold 10px Georgia, serif'; ctx.textAlign = 'center';
-  ctx.fillText('Porte Céleste', gxp, gyp - 52);
+  // portail céleste (sommet du Mont Émeraude)
+  {
+    const gxp = mapX(PORTAL_X), gyp = mapY(groundY(PORTAL_X));
+    ctx.save();
+    ctx.strokeStyle = '#ffe08a'; ctx.lineWidth = 2.5;
+    ctx.beginPath(); ctx.moveTo(gxp, gyp - 34); ctx.lineTo(gxp, gyp + 4); ctx.stroke();
+    ctx.fillStyle = '#ffe08a';
+    star(ctx, gxp, gyp - 24, 8, 4, 0.35, 0); ctx.fill();
+    ctx.font = 'bold 10px Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillText('Portail de GOD', gxp, gyp + 18);
+    ctx.restore();
+  }
+  // GOD dans sa demeure
+  {
+    const gx2 = mapX(73800), gy2 = mapY(groundY(73800));
+    ctx.save();
+    ctx.translate(gx2, gy2 - 18);
+    ctx.fillStyle = '#ffe07a'; ctx.strokeStyle = '#3a2410'; ctx.lineWidth = 1.5;
+    star(ctx, 0, 0, 10, 6, 0.45, Math.PI / 6); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#ff7a9a'; circle(ctx, 0, 0, 3.4); ctx.fill();
+    ctx.fillStyle = '#ffe9b0'; ctx.font = 'bold 11px Georgia, serif'; ctx.textAlign = 'center';
+    ctx.fillText('GOD', 0, 24);
+    ctx.restore();
+  }
   // étiquettes des régions
   ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic';
-  for (let r = 0; r < 5; r++) {
+  for (let r = 0; r < 6; r++) {
     const R = REGIONS[r];
     const cx = mapX((R.x0 + R.x1) / 2);
-    ctx.fillStyle = 'rgba(10,8,18,0.55)'; ctx.fillRect(cx - 120, 8, 240, 22);
-    ctx.fillStyle = '#fff3d6'; ctx.font = 'bold 13px Georgia, serif';
-    ctx.fillText(`${r + 1}. ${R.name}`, cx, 23);
+    const bw = r === 5 ? 116 : Math.min(216, (R.x1 - R.x0) / TOTAL * W - 10);
+    ctx.fillStyle = 'rgba(10,8,18,0.62)'; ctx.fillRect(cx - bw / 2, 8, bw, 22);
+    ctx.fillStyle = '#fff3d6'; ctx.font = r === 5 ? 'bold 10.5px Georgia, serif' : 'bold 13px Georgia, serif';
+    ctx.fillText(r === 5 ? R.name : `${r + 1}. ${R.name}`, cx, 23);
   }
   ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
   ctx.fillText('← Ouest', 8, H - 14); ctx.textAlign = 'right'; ctx.fillText('Est →', W - 8, H - 14);

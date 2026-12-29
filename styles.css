@@ -1,4 +1,4 @@
-/* AETHERIA — interface du RPG */
+/* PHYSICIA — interface du RPG */
 :root {
   --bg: #09070f;
   --panel: rgba(18, 14, 28, 0.78);
@@ -107,7 +107,7 @@ kbd {
 #hud .weapon-card, #hud .icon-btn { pointer-events: auto; }
 
 .hud-tl { position: absolute; top: 14px; left: 16px; display: flex; flex-direction: column; gap: 10px; width: min(340px, 46vw); }
-.hud-tr { position: absolute; top: 14px; right: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 9px; width: min(300px, 42vw); }
+.hud-tr { position: absolute; top: 14px; right: 16px; display: flex; flex-direction: column; align-items: flex-end; gap: 9px; width: min(360px, 44vw); }
 
 .vitals { padding: 10px 12px 9px; }
 .vital-row { display: flex; align-items: center; gap: 11px; }
@@ -177,7 +177,7 @@ kbd {
 .relic-title { display: flex; align-items: center; justify-content: space-between; margin-bottom: 7px; font-size: 11px; font-weight: 800; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); }
 .relic-title b { color: var(--gold); font-size: 12px; letter-spacing: 0.05em; }
 .relic-title b.complete { color: var(--green); text-shadow: 0 0 12px rgba(143, 227, 176, 0.5); }
-.relic-pips { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.relic-pips { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
 .relic-pip {
   position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px;
   padding: 6px 3px 5px; border-radius: 9px; text-align: center;
@@ -189,7 +189,7 @@ kbd {
   background: rgba(255, 255, 255, 0.12); border: 1px solid rgba(255, 255, 255, 0.25);
   margin-bottom: 3px;
 }
-.relic-pip span { font-size: 9.5px; font-weight: 700; color: var(--muted); line-height: 1.15; }
+.relic-pip span { font-size: 8.8px; font-weight: 700; color: var(--muted); line-height: 1.12; }
 .relic-pip small { font-size: 8.5px; color: var(--faint); letter-spacing: 0.04em; text-transform: uppercase; }
 .relic-pip.done {
   opacity: 1; background: linear-gradient(165deg, rgba(255, 212, 121, 0.2), rgba(255, 122, 74, 0.08));
@@ -352,6 +352,9 @@ kbd {
   display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px;
   width: 100%; margin-top: 26px;
 }
+.nations-row.six { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+.nations-row.six .nation-pill b { font-size: 11.5px; }
+.nations-row.six .nation-pill small { font-size: 9.5px; }
 .nation-pill {
   position: relative; padding: 10px 10px 9px; border-radius: 11px;
   background: rgba(15, 12, 24, 0.72); border: 1px solid var(--line);
@@ -446,6 +449,22 @@ kbd {
 .dialog-body p { margin: 4px 0 10px; font-size: 14px; line-height: 1.55; color: #f0e9dc; }
 .dialog-options { display: flex; flex-wrap: wrap; gap: 8px; }
 
+/* Sandbox */
+.sandbox-modal { width: min(720px, 94vw); text-align: center; padding: 28px 26px 24px; border-color: rgba(255, 212, 121, 0.4); }
+.sandbox-modal h2 { margin-top: 4px; }
+.sandbox-list {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px;
+  margin-top: 18px; text-align: left;
+}
+.sandbox-spot {
+  display: flex; flex-direction: column; gap: 2px; padding: 11px 13px; border-radius: 11px;
+  background: rgba(255, 255, 255, 0.045); border: 1px solid var(--line-strong);
+  color: var(--ink); font-weight: 700; font-size: 13px; transition: all 0.15s ease;
+}
+.sandbox-spot:hover { background: rgba(255, 207, 106, 0.16); border-color: rgba(255, 207, 106, 0.55); transform: translateY(-1px); }
+.sandbox-spot small { font-weight: 500; font-size: 11px; color: var(--muted); }
+.sandbox-modal .modal-actions { margin-top: 18px; }
+
 /* Fin */
 .ending-modal { width: min(680px, 94vw); text-align: center; padding: 30px 28px 24px; border-color: rgba(255, 212, 121, 0.4); }
 .ending-modal h2 {
@@ -465,6 +484,11 @@ kbd {
 .ending-modal .modal-actions { justify-content: center; }
 
 /* ══════════════════════ CONTRÔLES TACTILES ══════════════════════ */
+.touch-hint {
+  position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%);
+  font-size: 10.5px; color: rgba(255, 240, 214, 0.72); background: rgba(12, 9, 20, 0.55);
+  padding: 5px 10px; border-radius: 999px; pointer-events: none; white-space: nowrap;
+}
 #touch-controls { display: none; }
 body.is-touch.in-game #touch-controls {
   display: flex; position: fixed; inset: 0; z-index: 15; pointer-events: none;
@@ -508,7 +532,9 @@ body.is-touch.in-game #touch-controls {
   .boss-name b { font-size: 16px; }
   .boss-name small { font-size: 9px; }
   .title-wrap { padding: 22px 0; }
-  .nations-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .nations-row, .nations-row.six { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sandbox-list { grid-template-columns: 1fr; }
+  .touch-hint { display: none; }
   .ending-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dialog { bottom: 12px; padding: 12px; gap: 10px; }
   .dialog-portrait { width: 46px; height: 46px; font-size: 22px; }

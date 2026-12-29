@@ -1,5 +1,8 @@
 // Joueur : corps ragdoll (PBD) avec bras contrôlé à la souris
-import { PLAYER_BASE, WEAPONS, GRAVITY, GATE_X, levelHpBonus, levelDamageBonus, ORIGINAL_IDS } from './config.js';
+import {
+  PLAYER_BASE, WEAPONS, GRAVITY, WORLD_WIDTH, REALM_X0, REALM_X1,
+  levelHpBonus, levelDamageBonus, ORIGINAL_IDS,
+} from './config.js';
 import { clamp, lerp, smooth, groundY, regionIndexAt } from './world.js';
 
 export const PELVIS = 0, CHEST = 1, HEAD = 2, ELBOW_R = 3, HAND_R = 4, ELBOW_L = 5, HAND_L = 6, KNEE_L = 7, FOOT_L = 8, KNEE_R = 9, FOOT_R = 10;
@@ -243,14 +246,13 @@ export class Player {
 
     // Intégration du root
     this.x += this.vx * dt;
-    const gateLocked = game.gateLocked();
-    const minX = 46, maxX = (game.state && this.x > GATE_X && gateLocked) ? GATE_X - 46 : 99999;
-    const rightLimit = gateLocked ? GATE_X - 46 : 64300;
+    const inRealm = this.x >= REALM_X0;
+    const minX = inRealm ? REALM_X0 + 36 : 46;
+    const maxX = inRealm ? REALM_X1 - 36 : WORLD_WIDTH - 46;
     if (this.x < minX) { this.x = minX; if (this.vx < 0) this.vx = 0; }
-    if (this.x > rightLimit) {
-      this.x = rightLimit;
+    if (this.x > maxX) {
+      this.x = maxX;
       if (this.vx > 0) this.vx = 0;
-      if (gateLocked) game.onGateBlocked && game.onGateBlocked();
     }
 
     if (this.onGround) {
@@ -600,6 +602,10 @@ export class Player {
       if (w.chain) game.chainLightning(e, w.chain + this.currentUpgrade() * 2, this.hitSet, w);
       hitAny = true;
       this.handsOn = true;
+    }
+    // Coup porté à GOD (seul le cœur de la forme VI est vulnérable)
+    if (game.godBattle && game.godBattle.active && !game.godBattle.over) {
+      if (game.godBattle.tryHit(pts, radius, w, game)) hitAny = true;
     }
     // Détourne les projectiles ennemis
     if (game.deflectProjectiles) {

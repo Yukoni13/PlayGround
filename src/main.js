@@ -1,10 +1,13 @@
-// Aetheria — point d'entrée : interface, HUD, menus, dialogues et boucle de jeu
+// PHYSICIA — point d'entrée : interface, HUD, menus, dialogues et boucle de jeu
 import { Game } from './game.js';
-import { REGIONS, WEAPONS, BOSSES, RARITY, ORIGINAL_IDS, NPC_DIALOGS, WORLD_WIDTH } from './config.js';
+import {
+  REGIONS, WEAPONS, BOSSES, RARITY, ORIGINAL_IDS, ORIGINAL_REGION_SHORT, NPC_DIALOGS, WORLD_WIDTH,
+  GOD_LINES, GOD_FORMS, SANDBOX_SPOTS, isRealmX,
+} from './config.js';
 import { ARENAS, regionIndexAt } from './world.js';
 
 const $ = (id) => document.getElementById(id);
-const SOUND_KEY = 'aetheria_sound_v1';
+const SOUND_KEY = 'physicia_sound_v1';
 
 const canvas = $('game-canvas');
 const game = new Game(canvas);
@@ -13,7 +16,7 @@ window.__game = game;
 // ─────────────────────────── Références DOM ───────────────────────────
 const el = {
   hud: $('hud'), screenTitle: $('screen-title'), screenPause: $('screen-pause'),
-  screenMap: $('screen-map'), screenEnding: $('screen-ending'), dialog: $('dialog'),
+  screenMap: $('screen-map'), screenEnding: $('screen-ending'), screenSandbox: $('screen-sandbox'), dialog: $('dialog'),
   toasts: $('toasts'),
   level: $('hud-level'), hpFill: $('hud-hp-fill'), hpText: $('hud-hp-text'),
   stamFill: $('hud-stam-fill'), xpFill: $('hud-xp-fill'),
@@ -36,7 +39,9 @@ const el = {
   btnMapClose: $('btn-map-close'), worldmap: $('worldmap'),
   dialogPortrait: $('dialog-portrait'), dialogTitle: $('dialog-title'),
   dialogText: $('dialog-text'), dialogOptions: $('dialog-options'),
-  endingStats: $('ending-stats'), btnEndingContinue: $('btn-ending-continue'),
+  endingStats: $('ending-stats'), btnEndingContinue: $('btn-ending-continue'), btnEndingSandbox: $('btn-ending-sandbox'),
+  btnTitleSandbox: $('btn-title-sandbox'), btnPauseSandbox: $('btn-pause-sandbox'),
+  sandboxList: $('sandbox-list'), btnSandboxGod: $('btn-sandbox-god'), btnSandboxClose: $('btn-sandbox-close'),
   touch: $('touch-controls'),
 };
 
@@ -140,28 +145,30 @@ function updateRelics() {
     pip.classList.toggle('done', has);
     if (has) n++;
   });
-  el.origCount.textContent = `${n} / 4`;
-  el.origCount.classList.toggle('complete', n >= 4);
+  el.origCount.textContent = `${n} / 5`;
+  el.origCount.classList.toggle('complete', n >= 5);
 }
 
 function computeObjective() {
   const p = game.player;
   const count = ORIGINAL_IDS.filter(id => p.hasWeapon(id)).length;
-  if (count < 4) {
-    for (let i = 0; i < 4; i++) {
+  if (count < 5) {
+    // Les cinq régions sont libres : on indique la prochaine arme manquante sans imposer d'ordre.
+    for (let i = 0; i < 5; i++) {
       const a = ARENAS[i];
       const w = WEAPONS[a.weapon];
       if (!a.weapon || p.hasWeapon(a.weapon)) continue;
       const R = REGIONS[a.region];
-      if (game.bossDefeated.has(a.id)) return `Récupérez ${w.name} sur l'autel de ${a.name}, au ${R.name}.`;
-      return `Vainquez ${BOSSES[a.boss].name} dans ${R.name} pour obtenir ${w.name}.`;
+      if (game.bossDefeated.has(a.id) && !game.takenPedestals.has(a.id)) return `Récupérez ${w.name} sur l'autel de ${a.name}, dans ${R.name}.`;
+      if (!game.bossDefeated.has(a.id)) return `Arme originelle ${count}/5 — vainquez ${BOSSES[a.boss].name} dans ${R.name} pour obtenir ${w.name}.`;
     }
-    return `Réunissez les 4 Armes originelles (${count}/4).`;
+    return `Rassemblez les 5 Armes Originelles (${count}/5).`;
   }
-  if (!game.bossDefeated.has('a_gods')) {
-    return 'La Porte Céleste est ouverte : traversez-la et terrassez le Souverain des Dieux.';
+  if (!game.godDefeated) {
+    if (isRealmX(p.x)) return 'Défiez GOD dans sa demeure : survivez à ses six formes et frappez son cœur.'
+    return 'Le portail de GOD est ouvert au sommet du Mont Émeraude (Forêt d’Émeraude).';
   }
-  return 'Le Royaume des Dieux est libéré. Explorez Aetheria à votre guise.';
+  return 'Vous êtes le nouveau Dieu de PHYSICIA. Le mode Sandbox est débloqué.';
 }
 
 let minimapT = 0, slowT = 0;
@@ -189,9 +196,19 @@ function updateHUD(dt) {
     if (el.weaponUpg.textContent !== upg) el.weaponUpg.textContent = upg;
   }
 
-  // Barre de boss
+  // Barre de boss (gardiens régionaux ou GOD)
   const b = game.activeBoss;
-  if (b && !b.dead && b.active) {
+  const gb = game.godBattle;
+  if (gb && gb.active && !gb.over) {
+    const f = gb.currentForm();
+    el.bossBar.classList.remove('hidden');
+    const title = f.title;
+    if (el.bossTitle.textContent !== title) el.bossTitle.textContent = title;
+    if (el.bossName.textContent !== 'GOD') el.bossName.textContent = 'GOD';
+    const remain = Math.max(0, 1 - gb.formT / Math.max(0.01, gb.formDur));
+    el.bossFill.style.width = `${Math.max(0, Math.min(100, remain * 100)).toFixed(1)}%`;
+    el.bossBar.classList.toggle('enraged', gb.form === 6);
+  } else if (b && !b.dead && b.active) {
     el.bossBar.classList.remove('hidden');
     if (el.bossTitle.textContent !== b.def.title) el.bossTitle.textContent = b.def.title;
     if (el.bossName.textContent !== b.def.name) el.bossName.textContent = b.def.name;
@@ -236,7 +253,7 @@ function refreshPause() {
   const rows = [
     ['Région', REGIONS[game.region].name],
     ['Niveau', String(p.level)],
-    ['Armes originelles', `${owned} / 4`],
+    ['Armes originelles', `${owned} / 5`],
     ['Temps de jeu', fmtTime(game.playTime)],
     ['Monstres vaincus', String(p.stats.kills || 0)],
     ['Éclats d\'éther', String(p.shards)],
@@ -250,6 +267,7 @@ function refreshPause() {
     row.append(kk, vv);
     el.pauseSummary.appendChild(row);
   }
+  el.btnPauseSandbox.classList.toggle('hidden', !game.sandboxUnlocked());
   syncSoundUI();
 }
 
@@ -260,10 +278,19 @@ function refreshTitle() {
     const owned = Array.isArray(d.player.weapons)
       ? d.player.weapons.filter(w => ORIGINAL_IDS.includes(w.id)).length : 0;
     const when = d.savedAt ? new Date(d.savedAt).toLocaleDateString('fr-FR') : '';
-    el.saveInfo.textContent = `Sauvegarde : niveau ${d.player.level || 1} · ${owned}/4 armes originelles · ${fmtTime(d.playTime)}${when ? ' · ' + when : ''}`;
+    el.saveInfo.textContent = `Sauvegarde : niveau ${d.player.level || 1} · ${owned}/5 armes originelles${d.godDefeated ? ' · Dieu de PHYSICIA' : ''} · ${fmtTime(d.playTime)}${when ? ' · ' + when : ''}`;
   } else {
     el.saveInfo.textContent = 'Aucune sauvegarde — commencez une nouvelle aventure.';
   }
+  updateSandboxAvailability();
+}
+
+function updateSandboxAvailability() {
+  const unlocked = game.sandboxUnlocked();
+  el.btnTitleSandbox.classList.toggle('hidden', !unlocked);
+  el.btnPauseSandbox.classList.toggle('hidden', !unlocked);
+  el.btnEndingSandbox.classList.toggle('hidden', !unlocked);
+  if (!unlocked && game.state === 'sandbox') closeSandbox();
 }
 
 function handleStateChange(state) {
@@ -273,6 +300,7 @@ function handleStateChange(state) {
   el.screenPause.classList.toggle('hidden', state !== 'paused');
   el.screenMap.classList.toggle('hidden', state !== 'map');
   el.screenEnding.classList.toggle('hidden', state !== 'ending');
+  el.screenSandbox.classList.toggle('hidden', state !== 'sandbox');
   if (state !== 'dialog') { el.dialog.classList.add('hidden'); dialogState = null; }
   document.body.classList.toggle('in-game', inGame);
   if (state === 'title') refreshTitle();
@@ -280,6 +308,8 @@ function handleStateChange(state) {
   if (state === 'map') {
     try { game.renderer.drawWorldMap(el.worldmap, game); } catch { /* canvas indisponible */ }
   }
+  if (state === 'ending') updateSandboxAvailability();
+  if (state === 'title' || state === 'paused') updateSandboxAvailability();
   if (state === 'playing') {
     // premier plan de jeu : s'assurer que rien ne recouvre l'écran
     el.btnMapClose && document.activeElement && document.activeElement.blur && document.activeElement.blur();
@@ -327,6 +357,136 @@ function openDialogue(npc) {
     renderElderDialog();
   }
   el.dialog.classList.remove('hidden');
+}
+
+// ─────────────────────────── Rencontre avec GOD ───────────────────────────
+function openGodDialogue() {
+  if (!dialogState || dialogState.kind !== 'god') {
+    dialogState = { kind: 'god', mode: 'intro', index: 0 };
+  } else if (dialogState.kind === 'god' && dialogState.mode === 'decline') {
+    dialogState = { kind: 'god', mode: 'intro', index: 2 };
+  }
+  game.setState('dialog');
+  el.dialogPortrait.textContent = '👑';
+  el.dialogTitle.textContent = 'GOD';
+  el.dialog.classList.remove('hidden');
+  renderGodDialog();
+}
+
+function renderGodDialog() {
+  const d = dialogState;
+  if (!d || d.kind !== 'god') return;
+  el.dialogOptions.replaceChildren();
+  if (d.mode === 'intro') {
+    const lines = [GOD_LINES.intro1, GOD_LINES.intro2, GOD_LINES.intro3];
+    el.dialogText.textContent = lines[d.index];
+    if (d.index < 2) {
+      addDialogOption('Écouter', 'btn-primary btn-sm', () => { d.index++; renderGodDialog(); });
+      addDialogOption('Refuser', 'btn-ghost btn-sm', () => {
+        d.mode = 'decline';
+        showToast(GOD_LINES.decline, 'info');
+        renderGodDialog();
+      });
+    } else {
+      addDialogOption('Oui, je souhaite te combattre.', 'btn-primary btn-sm', () => {
+        d.mode = 'accept'; d.index = 0; renderGodDialog();
+      });
+      addDialogOption('Non, pas maintenant.', 'btn-ghost btn-sm', () => {
+        d.mode = 'decline';
+        showToast(GOD_LINES.decline, 'info');
+        renderGodDialog();
+      });
+    }
+  } else if (d.mode === 'decline') {
+    el.dialogText.textContent = GOD_LINES.decline;
+    addDialogOption("S'incliner et partir", 'btn-primary btn-sm', () => closeDialog());
+  } else if (d.mode === 'accept') {
+    const lines = [GOD_LINES.accept1, GOD_LINES.accept2, GOD_LINES.accept3, GOD_LINES.accept4, GOD_LINES.accept5];
+    el.dialogText.textContent = lines[d.index];
+    if (d.index < lines.length - 1) {
+      addDialogOption(d.index === 0 ? '…' : 'Écouter', 'btn-primary btn-sm', () => { d.index++; renderGodDialog(); });
+      addDialogOption('Renoncer', 'btn-ghost btn-sm', () => {
+        d.mode = 'decline';
+        showToast(GOD_LINES.decline, 'info');
+        renderGodDialog();
+      });
+    } else {
+      addDialogOption('Commencer le combat', 'btn-primary btn-sm', () => {
+        closeDialog();
+        game.startGodBattle();
+      });
+      addDialogOption('Renoncer', 'btn-ghost btn-sm', () => {
+        d.mode = 'decline';
+        showToast(GOD_LINES.decline, 'info');
+        renderGodDialog();
+      });
+    }
+  }
+}
+
+// ─────────────────────────── Mode Sandbox ───────────────────────────
+let sandboxReturnState = 'playing';
+let sandboxBuilt = false;
+const SPOT_DESC = [
+  'Prairie de départ — Forêt d’Émeraude',
+  'Village enneigé de la Toundra d’Argent',
+  'Oasis et mesas du Désert d’Ocre',
+  'Village d’altitude des Monts Célestes',
+  'Camp de la Terre de Braise',
+  'Plateau du portail de GOD',
+  'Demeure de GOD — salle du trône',
+];
+
+function buildSandboxList() {
+  if (sandboxBuilt) return;
+  sandboxBuilt = true;
+  el.sandboxList.replaceChildren();
+  SANDBOX_SPOTS.forEach((spot, i) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'sandbox-spot';
+    const t = document.createElement('span'); t.textContent = spot.name;
+    const sm = document.createElement('small'); sm.textContent = SPOT_DESC[i] || `Position ${Math.round(spot.x)}`;
+    b.append(t, sm);
+    b.addEventListener('click', (e) => {
+      e.currentTarget.blur();
+      game.audio.play('click');
+      if (game.sandboxTeleport(spot)) el.screenSandbox.classList.add('hidden');
+    });
+    el.sandboxList.appendChild(b);
+  });
+}
+
+function refreshSandbox() {
+  buildSandboxList();
+  el.btnSandboxGod.textContent = `Invulnérabilité divine : ${game.godMode ? 'activée' : 'désactivée'}`;
+  el.btnSandboxGod.classList.toggle('btn-primary', !!game.godMode);
+  el.btnSandboxGod.classList.toggle('btn-ghost', !game.godMode);
+}
+
+function openSandbox(fromState = 'playing') {
+  if (!game.sandboxUnlocked()) {
+    showToast('Le mode Sandbox est débloqué après avoir vaincu GOD.', 'warn');
+    return;
+  }
+  // Depuis l'écran titre, on restaure d'abord la sauvegarde divine avant d'ouvrir le Sandbox.
+  if (fromState === 'title') {
+    if (!game.loadGame()) return;
+    fromState = 'playing';
+  }
+  sandboxReturnState = fromState === 'ending' ? 'playing' : fromState;
+  game.audio.play('click');
+  refreshSandbox();
+  game.setState('sandbox');
+  refreshSandbox();
+}
+
+function closeSandbox() {
+  if (game.state !== 'sandbox') return;
+  game.audio.play('click');
+  const back = sandboxReturnState;
+  if (back === 'paused' && !game.sandboxUnlocked()) { game.setState('playing'); return; }
+  game.setState(back);
 }
 
 function addDialogOption(label, cls, onClick, disabled = false) {
@@ -396,6 +556,8 @@ function showEnding() {
     ['Coffres ouverts', String(st.chests || 0)],
     ['Éclats d\'éther', String(p.shards)],
     ['Chutes', String(st.deaths || 0)],
+    ['Armes originelles', '5 / 5'],
+    ['Statut', 'Nouveau Dieu'],
   ];
   el.endingStats.replaceChildren();
   for (const [k, v] of rows) {
@@ -415,7 +577,9 @@ game.onStateChange = handleStateChange;
 game.onWeaponChanged = (w) => updateWeaponCard(w);
 game.onRelicsChanged = updateRelics;
 game.onOpenDialogue = openDialogue;
+game.onOpenGodDialog = openGodDialogue;
 game.onEnding = showEnding;
+game.onSandboxChanged = updateSandboxAvailability;
 game.onRegionChanged = (idx, R) => {
   if (el.minimapLabel) el.minimapLabel.textContent = R.name;
 };
@@ -435,6 +599,7 @@ game.onFrame = (dt) => {
     if (s === 'playing') pauseGame();
     else if (s === 'paused') resumeGame();
     else if (s === 'map') closeMap();
+    else if (s === 'sandbox') closeSandbox();
     else if (s === 'dialog') closeDialog();
   }
   if (inp.wasPressed(['Tab', 'KeyM'])) {
@@ -474,6 +639,15 @@ el.btnPauseQuit.addEventListener('click', (e) => {
   game.enterTitle();
   refreshTitle();
 });
+el.btnTitleSandbox.addEventListener('click', (e) => { e.currentTarget.blur(); game.audio.unlock(); openSandbox('title'); });
+el.btnPauseSandbox.addEventListener('click', (e) => { e.currentTarget.blur(); openSandbox('paused'); });
+el.btnEndingSandbox.addEventListener('click', (e) => { e.currentTarget.blur(); openSandbox('ending'); });
+el.btnSandboxClose.addEventListener('click', (e) => { e.currentTarget.blur(); closeSandbox(); });
+el.btnSandboxGod.addEventListener('click', (e) => {
+  e.currentTarget.blur();
+  game.sandboxSetGodMode(!game.godMode);
+  refreshSandbox();
+});
 el.btnMapClose.addEventListener('click', (e) => { e.currentTarget.blur(); closeMap(); });
 el.btnEndingContinue.addEventListener('click', (e) => {
   e.currentTarget.blur();
@@ -489,7 +663,9 @@ if (el.titleSound) {
 
 // ─────────────────────────── Démarrage ───────────────────────────
 syncSoundUI();
+buildSandboxList();
 refreshTitle();
+updateSandboxAvailability();
 updateWeaponCard(game.player.currentWeapon());
 updateRelics();
 handleStateChange(game.state);
