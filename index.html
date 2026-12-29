@@ -210,24 +210,29 @@
   </div>
 </div>
 
-<!-- ══════════════ TACTILE ══════════════ -->
-<div id="touch-controls" aria-hidden="true">
-  <div class="touch-left">
-    <button class="tbtn t-dir" data-touch="left" type="button">◀</button>
-    <button class="tbtn t-dir" data-touch="right" type="button">▶</button>
-  </div>
-  <div class="touch-right">
-    <div class="touch-tools">
-      <button class="tbtn t-small" data-touch="interact" type="button" aria-label="Interagir">E</button>
-      <button class="tbtn t-small" data-touch="potion" type="button" aria-label="Boire une potion">🧪</button>
-      <button class="tbtn t-small" data-touch="weapon" type="button" aria-label="Changer d'arme">Arme</button>
+<!-- ══════════════ TACTILE : DEUX JOYSTICKS, AUCUN BOUTON D'ATTAQUE ══════════════ -->
+<div id="touch-controls" aria-label="Contrôles tactiles : deux joysticks">
+  <div id="stick-left" class="stick-wrap stick-left" data-stick="left" role="group" aria-label="Joystick gauche : déplacer, double-tapez pour la ruée directionnelle">
+    <div class="stick-base">
+      <span class="stick-cross" aria-hidden="true"></span>
+      <div class="stick-knob"><i></i></div>
     </div>
-    <div class="touch-actions">
-      <button class="tbtn t-mid" data-touch="dash" type="button">Ruée</button>
-      <button class="tbtn t-big" data-touch="jump" type="button" aria-label="Sauter">Saut</button>
-    </div>
+    <div class="stick-label">Déplacer <em>2× ruée</em></div>
   </div>
-  <div class="touch-hint">Joystick droit (à droite de l'écran) : viser + frapper</div>
+  <div id="stick-right" class="stick-wrap stick-right" data-stick="right" role="group" aria-label="Joystick droit : viser et frapper">
+    <div class="stick-base">
+      <span class="stick-aim-ring" aria-hidden="true"></span>
+      <div class="stick-knob"><i></i></div>
+    </div>
+    <div class="stick-label">Viser <em>frapper</em></div>
+  </div>
+  <button class="tbtn t-jump" data-touch="jump" type="button" aria-label="Sauter"><b>↑</b><small>Saut</small></button>
+  <div class="touch-tools">
+    <button class="tbtn t-small" data-touch="interact" type="button" aria-label="Interagir">E</button>
+    <button class="tbtn t-small" data-touch="potion" type="button" aria-label="Boire une potion">🧪</button>
+    <button class="tbtn t-small" data-touch="weapon" type="button" aria-label="Changer d'arme">Arme</button>
+  </div>
+  <div class="touch-hint">Gauche : déplacer · double-tap = ruée — Droite : viser + frapper</div>
 </div>
 
 <script type="module" src="./src/main.js"></script>
