@@ -1,239 +1,118 @@
-// PHYSICIA — entrées clavier / souris / tactile (joysticks virtuels + boutons).
+// Clavier, souris et commandes tactiles simples
 export class Input {
-  constructor() {
-    this.mode = 'desktop';
-    this.touchMode = 'advanced';
-    this.move = { x: 0, y: 0 };
-    this.rightStick = { x: 0, y: 0 };
-    this.rightStickActive = false;
-    this.mouse = { x: 0, y: 0 };
-    this.mouseActive = false;
-    this.primaryHeld = false;
-    this.primaryJust = false;
-    this.primaryReleased = false;
-    this.primaryTap = false;
-    this.forceCharge = false;
-    this.actionTap = false;
-    this.jumpJust = false;
-    this.dashJust = false;
-    this.interactJust = false;
-    this.throwJust = false;
-    this.dragJust = false;
+  constructor(canvas) {
+    this.canvas = canvas;
     this.keys = new Set();
-    this.touchMove = { x: 0, y: 0 };
-    this.touchMoveActive = false;
-    this._sources = { key: false, mouse: false, touch: false };
-    this._pressPending = false;
-    this._releasePending = false;
-    this._handlers = [];
-    this.onPauseKey = null;
-    this.onModeChange = null;
+    this.pressed = new Set();
+    this.mouse = { x: 0, y: 0, down: false, justDown: false, justUp: false };
+    this.touch = { left: false, right: false, attack: false, justAttack: false, jump: false, dash: false, interact: false, potion: false, weapon: false };
+    // Stick droit tactile : oriente le bras et l'arme (vecteur normalisé -1..1)
+    this.aimStick = { active: false, x: 0, y: 0, ox: 0, oy: 0, id: null };
+    this.isTouch = false;
+    this.onAnyInput = null;
     this._bind();
-    const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
-    if (coarse) this._setMode('touch');
   }
-
-  _setMode(m) {
-    if (this.mode === m) return;
-    this.mode = m;
-    if (this.onModeChange) this.onModeChange(m);
-  }
-
-  setTouchMode(tm) { this.touchMode = tm === 'simplified' ? 'simplified' : 'advanced'; if (this.touchMode === 'simplified') { this.rightStick = { x: 0, y: 0 }; this.rightStickActive = false; } }
-
-  _on(el, type, fn, opts) {
-    el.addEventListener(type, fn, opts);
-    this._handlers.push([el, type, fn, opts]);
-  }
-
-  _isTyping(target) {
-    if (!target) return false;
-    const tag = target.tagName;
-    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
-  }
-
   _bind() {
-    const canvas = document.getElementById('game-canvas');
-    // ── Clavier ──
-    this._on(window, 'keydown', (e) => {
-      if (this._isTyping(e.target)) return;
-      if (['Space', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault();
-      if (e.code === 'Escape' || e.code === 'KeyP') {
-        if (!e.repeat && this.onPauseKey) this.onPauseKey();
+    window.addEventListener('keydown', (e) => {
+      const tag = (e.target && e.target.tagName) || '';
+      if (tag === 'INPUT' || tag === 'SELECT' || tag === 'TEXTAREA') return;
+      if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault();
+      if (!this.keys.has(e.code)) this.pressed.add(e.code);
+      this.keys.add(e.code);
+      this.onAnyInput && this.onAnyInput();
+    });
+    window.addEventListener('keyup', (e) => { this.keys.delete(e.code); });
+    window.addEventListener('blur', () => { this.keys.clear(); this.mouse.down = false; this.touch.left = this.touch.right = this.touch.attack = false; });
+    const cv = this.canvas;
+    cv.addEventListener('pointermove', (e) => {
+      if (e.pointerType === 'touch') return;
+      const r = cv.getBoundingClientRect();
+      this.mouse.x = e.clientX - r.left; this.mouse.y = e.clientY - r.top;
+    });
+    cv.addEventListener('pointerdown', (e) => {
+      if (e.pointerType === 'touch') {
+        this.isTouch = true;
+        // Zone droite de l'écran = joystick droit (viser / diriger l'arme)
+        if (e.clientX > window.innerWidth * 0.42 && !this.aimStick.active) {
+          e.preventDefault();
+          this.aimStick.active = true; this.aimStick.id = e.pointerId;
+          this.aimStick.ox = e.clientX; this.aimStick.oy = e.clientY;
+          this.aimStick.x = 0; this.aimStick.y = 0;
+          try { cv.setPointerCapture(e.pointerId); } catch { /* ignore */ }
+          this.onAnyInput && this.onAnyInput();
+        }
         return;
       }
-      this.keys.add(e.code);
-      if (!e.repeat) {
-        if (e.code === 'Space' || e.code === 'KeyW' || e.code === 'ArrowUp' || e.code === 'KeyZ') this.jumpJust = true;
-        if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyL') this.dashJust = true;
-        if (e.code === 'KeyE') this.interactJust = true;
-        if (e.code === 'KeyR' || e.code === 'KeyG') this.throwJust = true;
-        if (e.code === 'KeyX' || e.code === 'KeyC') this.dragJust = true;
-      }
-      if (e.code === 'KeyF' || e.code === 'KeyJ') {
-        this._setPrimarySource('key', true);
-        if (this.mode !== 'touch') this._setMode('desktop');
-      }
+      const r = cv.getBoundingClientRect();
+      this.mouse.x = e.clientX - r.left; this.mouse.y = e.clientY - r.top;
+      if (e.button === 0) { this.mouse.down = true; this.mouse.justDown = true; }
+      this.onAnyInput && this.onAnyInput();
     });
-    this._on(window, 'keyup', (e) => {
-      this.keys.delete(e.code);
-      if (e.code === 'KeyF' || e.code === 'KeyJ') this._setPrimarySource('key', false);
+    const moveAim = (e) => {
+      if (!this.aimStick.active || e.pointerId !== this.aimStick.id) return;
+      const max = 52;
+      let dx = e.clientX - this.aimStick.ox, dy = e.clientY - this.aimStick.oy;
+      const len = Math.hypot(dx, dy);
+      if (len > max) { dx = (dx / len) * max; dy = (dy / len) * max; }
+      this.aimStick.x = dx / max; this.aimStick.y = dy / max;
+    };
+    const endAim = (e) => {
+      if (e.pointerId !== this.aimStick.id) return;
+      this.aimStick.active = false; this.aimStick.id = null; this.aimStick.x = 0; this.aimStick.y = 0;
+    };
+    cv.addEventListener('pointermove', moveAim);
+    cv.addEventListener('pointerup', endAim);
+    cv.addEventListener('pointercancel', endAim);
+    window.addEventListener('pointerup', (e) => {
+      if (e.pointerType === 'touch') { endAim(e); return; }
+      if (e.button === 0 && this.mouse.down) { this.mouse.down = false; this.mouse.justUp = true; }
     });
-    this._on(window, 'blur', () => this.reset(true));
+    cv.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    // ── Souris (sur le canvas) ──
-    if (canvas) {
-      this._on(canvas, 'pointermove', (e) => {
-        if (e.pointerType !== 'mouse') return;
-        const r = canvas.getBoundingClientRect();
-        this.mouse.x = (e.clientX - r.left) * (canvas.clientWidth / Math.max(1, r.width));
-        this.mouse.y = (e.clientY - r.top) * (canvas.clientHeight / Math.max(1, r.height));
-        this.mouseActive = true;
-        if (this.mode !== 'touch' || !matchMedia('(pointer: coarse)').matches) this._setMode('desktop');
-      });
-      this._on(canvas, 'pointerdown', (e) => {
-        if (e.pointerType === 'touch') return;
-        if (e.button !== 0) return;
-        e.preventDefault();
-        const r = canvas.getBoundingClientRect();
-        this.mouse.x = (e.clientX - r.left) * (canvas.clientWidth / Math.max(1, r.width));
-        this.mouse.y = (e.clientY - r.top) * (canvas.clientHeight / Math.max(1, r.height));
-        this.mouseActive = true;
-        this._setMode('desktop');
-        this._setPrimarySource('mouse', true);
-      });
-      this._on(canvas, 'contextmenu', (e) => e.preventDefault());
-    }
-    this._on(window, 'pointerup', (e) => {
-      if (e.pointerType === 'touch') return;
-      if (e.button === 0 || e.button === undefined) this._setPrimarySource('mouse', false);
-    });
-    this._on(window, 'pointercancel', (e) => {
-      if (e.pointerType !== 'touch') this._setPrimarySource('mouse', false);
-    });
-
-    // ── Tactile : joysticks ──
-    this._setupStick(document.getElementById('stick-left'), 'left');
-    this._setupStick(document.getElementById('stick-right'), 'right');
-
-    // ── Tactile : boutons d'action ──
-    for (const btn of document.querySelectorAll('#touch-controls [data-action]')) {
-      const action = btn.dataset.action;
+    // Boutons tactiles
+    document.querySelectorAll('[data-touch]').forEach((el) => {
+      const key = el.dataset.touch;
       const down = (e) => {
-        e.preventDefault(); e.stopPropagation();
-        this._setMode('touch');
-        if (btn.setPointerCapture && e.pointerId !== undefined) { try { btn.setPointerCapture(e.pointerId); } catch { /* ignore */ } }
-        btn.classList.add('is-down');
-        if (action === 'primary') this._setPrimarySource('touch', true);
-        else if (action === 'jump') this.jumpJust = true;
-        else if (action === 'dash') this.dashJust = true;
-        else if (action === 'interact') this.interactJust = true;
-        else if (action === 'throw') this.throwJust = true;
-        else if (action === 'drag') this.dragJust = true;
+        e.preventDefault();
+        this.isTouch = true;
+        this.onAnyInput && this.onAnyInput();
+        if (key === 'left' || key === 'right' || key === 'attack') {
+          this.touch[key] = true;
+          if (key === 'attack') this.touch.justAttack = true;
+        } else {
+          this.touch[key] = true;
+        }
+        el.classList.add('is-pressed');
       };
       const up = (e) => {
-        e.preventDefault(); e.stopPropagation();
-        btn.classList.remove('is-down');
-        if (action === 'primary') this._setPrimarySource('touch', false);
+        e.preventDefault();
+        if (key === 'left' || key === 'right' || key === 'attack') this.touch[key] = false;
+        el.classList.remove('is-pressed');
       };
-      this._on(btn, 'pointerdown', down);
-      this._on(btn, 'pointerup', up);
-      this._on(btn, 'pointercancel', up);
-      this._on(btn, 'lostpointercapture', up);
-      this._on(btn, 'contextmenu', (e) => e.preventDefault());
-    }
-  }
-
-  _setPrimarySource(src, value) {
-    const was = this._sources.key || this._sources.mouse || this._sources.touch;
-    this._sources[src] = value;
-    const now = this._sources.key || this._sources.mouse || this._sources.touch;
-    if (!was && now) this._pressPending = true;
-    if (was && !now) this._releasePending = true;
-  }
-
-  _setupStick(el, which) {
-    if (!el) return;
-    const knob = el.querySelector('.stick-knob');
-    let pid = null, cx = 0, cy = 0, maxR = 44;
-    const update = (e) => {
-      const dx = e.clientX - cx, dy = e.clientY - cy;
-      const len = Math.hypot(dx, dy);
-      const k = len > maxR ? maxR / len : 1;
-      const nx = (dx * k) / maxR, ny = (dy * k) / maxR;
-      if (knob) knob.style.transform = `translate(${dx * k}px, ${dy * k}px)`;
-      if (which === 'left') { this.touchMove.x = nx; this.touchMove.y = ny; }
-      else { this.rightStick.x = nx; this.rightStick.y = ny; this.rightStickActive = len > 8; }
-    };
-    const end = (e) => {
-      if (pid !== null && e.pointerId !== undefined && e.pointerId !== pid) return;
-      pid = null;
-      if (knob) knob.style.transform = 'translate(0px, 0px)';
-      el.classList.remove('is-active');
-      if (which === 'left') { this.touchMove.x = 0; this.touchMove.y = 0; this.touchMoveActive = false; }
-      else { this.rightStick.x = 0; this.rightStick.y = 0; this.rightStickActive = false; }
-    };
-    this._on(el, 'pointerdown', (e) => {
-      if (pid !== null) return;
-      e.preventDefault(); e.stopPropagation();
-      this._setMode('touch');
-      pid = e.pointerId;
-      const r = el.getBoundingClientRect();
-      cx = r.left + r.width / 2; cy = r.top + r.height / 2;
-      maxR = Math.max(30, Math.min(r.width, r.height) * 0.34);
-      if (el.setPointerCapture) { try { el.setPointerCapture(pid); } catch { /* ignore */ } }
-      el.classList.add('is-active');
-      if (which === 'left') this.touchMoveActive = true;
-      update(e);
+      el.addEventListener('pointerdown', down);
+      el.addEventListener('pointerup', up);
+      el.addEventListener('pointercancel', up);
+      el.addEventListener('pointerleave', up);
     });
-    this._on(el, 'pointermove', (e) => { if (pid === e.pointerId) { e.preventDefault(); update(e); } });
-    this._on(el, 'pointerup', end);
-    this._on(el, 'pointercancel', end);
-    this._on(el, 'lostpointercapture', end);
-    this._on(el, 'contextmenu', (e) => e.preventDefault());
   }
-
-  /** À appeler une fois par frame avant la simulation. */
-  sync() {
-    // Axes de déplacement
-    let kx = 0;
-    if (this.keys.has('KeyA') || this.keys.has('KeyQ') || this.keys.has('ArrowLeft')) kx -= 1;
-    if (this.keys.has('KeyD') || this.keys.has('ArrowRight')) kx += 1;
-    if (this.touchMoveActive && Math.hypot(this.touchMove.x, this.touchMove.y) > 0.16) {
-      this.move.x = this.touchMove.x; this.move.y = this.touchMove.y;
-    } else {
-      if (kx !== 0) this.move.x = kx; else this.move.x = 0;
-      this.move.y = 0;
-    }
-    if (Math.abs(this.move.x) < 0.001) this.move.x = 0;
-    // Primaire
-    const nowHeld = this._sources.key || this._sources.mouse || this._sources.touch;
-    if (this._pressPending) { this.primaryJust = true; this._pressPending = false; }
-    if (this._releasePending) { this.primaryReleased = true; this._releasePending = false; }
-    this.primaryHeld = nowHeld;
+  down(code) { return this.keys.has(code) || (Array.isArray(code) && code.some(c => this.keys.has(c))); }
+  wasPressed(code) {
+    if (Array.isArray(code)) return code.some(c => this.pressed.has(c));
+    return this.pressed.has(code);
   }
-
-  clearTransient() {
-    this.primaryJust = false;
-    this.primaryReleased = false;
-    this.primaryTap = false;
-    this.forceCharge = false;
-    this.actionTap = false;
-    this.jumpJust = false;
-    this.dashJust = false;
-    this.interactJust = false;
-    this.throwJust = false;
-    this.dragJust = false;
+  axisX() {
+    let a = 0;
+    if (this.down(['KeyA', 'ArrowLeft', 'KeyQ']) || this.touch.left) a -= 1;
+    if (this.down(['KeyD', 'ArrowRight']) || this.touch.right) a += 1;
+    return a;
   }
-
-  reset(keepKeys = false) {
-    if (!keepKeys) this.keys.clear();
-    this._sources = { key: false, mouse: false, touch: false };
-    this.primaryHeld = false; this._pressPending = false; this._releasePending = false;
-    this.clearTransient();
-    this.touchMove = { x: 0, y: 0 }; this.touchMoveActive = false;
-    this.rightStick = { x: 0, y: 0 }; this.rightStickActive = false;
-    for (const el of document.querySelectorAll('.is-down, .is-active')) el.classList.remove('is-down', 'is-active');
-    for (const knob of document.querySelectorAll('.stick-knob')) knob.style.transform = 'translate(0px, 0px)';
+  get attackHeld() { return this.mouse.down || this.touch.attack; }
+  get attackPressed() { return this.mouse.justDown || this.touch.justAttack; }
+  endFrame() {
+    this.pressed.clear();
+    this.mouse.justDown = false;
+    this.mouse.justUp = false;
+    this.touch.justAttack = false;
+    this.touch.jump = false; this.touch.dash = false; this.touch.interact = false; this.touch.potion = false; this.touch.weapon = false;
   }
 }
