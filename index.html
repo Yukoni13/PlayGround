@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#04121b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="Foot Five — le football de salon arcade 5 contre 5, pensé pour le mobile." />
+  <title>Foot Five — Football de salon 5v5</title>
+  <link rel="icon" type="image/svg+xml" href="assets/icon.svg" />
+  <link rel="apple-touch-icon" href="assets/apple-touch-icon.png" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="preload" href="assets/fonts/lilita-one.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="preload" href="assets/fonts/barlow-condensed-700.woff2" as="font" type="font/woff2" crossorigin />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <div id="app">
+    <div id="phone">
+      <canvas id="stage" aria-label="Terrain de football"></canvas>
+
+      <!-- ===================== HUD DE MATCH ===================== -->
+      <div id="hud" class="hidden" aria-live="off">
+        <div class="hud-top">
+          <button id="btn-pause" class="icon-btn" type="button" aria-label="Mettre en pause">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="6" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/><rect x="14" y="4.5" width="4" height="15" rx="1.4" fill="currentColor"/></svg>
+          </button>
+
+          <div class="scoreboard">
+            <div class="sb-side sb-home">
+              <span class="sb-badge" id="sb-home-badge">ECL</span>
+              <span class="sb-name">ÉCLAIRS</span>
+            </div>
+            <div class="sb-score" id="sb-home">0</div>
+            <div class="sb-mid">
+              <div class="sb-time" id="sb-time">1:30</div>
+              <div class="sb-phase" id="sb-phase">1RE PÉRIODE</div>
+            </div>
+            <div class="sb-score" id="sb-away">0</div>
+            <div class="sb-side sb-away">
+              <span class="sb-name">ORAGES</span>
+              <span class="sb-badge away" id="sb-away-badge">ORA</span>
+            </div>
+          </div>
+
+          <button id="btn-sound" class="icon-btn" type="button" aria-label="Couper le son">
+            <svg class="ico-sound-on" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9.5h3.2L12 5.4v13.2L7.2 14.5H4z" fill="currentColor"/><path d="M15.2 8.6a5 5 0 0 1 0 6.8M17.8 6a8.4 8.4 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <svg class="ico-sound-off" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9.5h3.2L12 5.4v13.2L7.2 14.5H4z" fill="currentColor"/><path d="M15.5 9.2l5 5.6m0-5.6l-5 5.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </div>
+
+        <div id="shout" class="shout" aria-live="polite"></div>
+        <div id="banner" class="banner" aria-live="polite"></div>
+      </div>
+
+      <!-- ===================== CONTRÔLES TACTILES ===================== -->
+      <div id="controls" class="hidden">
+        <div id="zone-move" aria-label="Zone de déplacement"></div>
+        <div id="stick" class="stick" aria-hidden="true">
+          <span class="stick-arrow up">▲</span>
+          <span class="stick-arrow down">▼</span>
+          <span class="stick-arrow left">◀</span>
+          <span class="stick-arrow right">▶</span>
+          <span class="stick-ring"></span>
+          <span class="stick-knob" id="stick-knob"></span>
+        </div>
+
+        <div class="pad">
+          <button id="btn-pass" class="act act-pass" type="button" aria-label="Passe">
+            <span class="act-label" id="pass-label">PASSE</span>
+          </button>
+          <button id="btn-shoot" class="act act-shoot" type="button" aria-label="Tir">
+            <span class="shoot-ring"></span>
+            <span class="act-label" id="shoot-label">TIR</span>
+            <span class="act-sub" id="shoot-sub">MAINTENIR</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- ===================== ACCUEIL ===================== -->
+      <section id="screen-home" class="screen screen-home">
+        <header class="home-top">
+          <div class="brand">
+            <span class="brand-bolt" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="20" height="20"><path d="M13.6 2 5.4 13.2h5.1L9 22l9-12h-5.4z" fill="currentColor"/></svg>
+            </span>
+            <div class="brand-text">
+              <h1>FOOT <em>FIVE</em></h1>
+              <p>Football de salon · 5 contre 5</p>
+            </div>
+          </div>
+          <button id="btn-sound-home" class="icon-btn" type="button" aria-label="Couper le son">
+            <svg class="ico-sound-on" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9.5h3.2L12 5.4v13.2L7.2 14.5H4z" fill="currentColor"/><path d="M15.2 8.6a5 5 0 0 1 0 6.8M17.8 6a8.4 8.4 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+            <svg class="ico-sound-off" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 9.5h3.2L12 5.4v13.2L7.2 14.5H4z" fill="currentColor"/><path d="M15.5 9.2l5 5.6m0-5.6l-5 5.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+          </button>
+        </header>
+
+        <div class="home-body">
+          <div class="section-head">
+            <span class="eyebrow">TON MAILLOT</span>
+            <span class="eyebrow-note" id="kit-name">NÉON</span>
+          </div>
+          <div class="kits" id="kits" role="radiogroup" aria-label="Choix du maillot"></div>
+
+          <div class="section-head">
+            <span class="eyebrow">NIVEAU</span>
+            <span class="eyebrow-note" id="diff-desc">Le vrai défi du quartier</span>
+          </div>
+          <div class="diffs" id="diffs" role="radiogroup" aria-label="Niveau de difficulté"></div>
+
+          <button id="btn-play" class="cta" type="button">
+            <span class="cta-play" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="22" height="22"><path d="M7 4.5v15l12.5-7.5z" fill="currentColor"/></svg>
+            </span>
+            <span class="cta-text">
+              <strong>COUP D'ENVOI</strong>
+              <small>90 secondes · 5 contre 5 · but en or</small>
+            </span>
+            <span class="cta-shine" aria-hidden="true"></span>
+          </button>
+
+          <div class="home-foot">
+            <button id="btn-help" class="btn btn-ghost btn-small" type="button">
+              <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9.4 9.3a2.7 2.7 0 1 1 3.9 2.4c-.8.5-1.3 1-1.3 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17.2" r="1.15" fill="currentColor"/></svg>
+              COMMENT JOUER
+            </button>
+            <div class="record" id="record">BILAN · PREMIER MATCH</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===================== AIDE ===================== -->
+      <div id="modal-help" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="help-title">
+        <div class="sheet">
+          <div class="sheet-head">
+            <div>
+              <span class="eyebrow">PRISE EN MAIN</span>
+              <h2 id="help-title">COMMENT JOUER</h2>
+            </div>
+            <button class="icon-btn sheet-close" data-close="modal-help" type="button" aria-label="Fermer">
+              <svg viewBox="0 0 24 24" width="18" height="18"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>
+            </button>
+          </div>
+          <ul class="help-list">
+            <li>
+              <span class="help-ico move"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="3.2" fill="currentColor"/><path d="M12 2.5v4M12 17.5v4M2.5 12h4M17.5 12h4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+              <div><strong>Joystick gauche</strong><span>Glisse ton pouce n'importe où à gauche pour courir. Sur ordi : ZQSD ou flèches.</span></div>
+            </li>
+            <li>
+              <span class="help-ico pass"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M3 12h14m0 0l-4.5-4.5M17 12l-4.5 4.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+              <div><strong>Passe</strong><span>Avec le ballon : passe au partenaire le mieux placé, ou vise une direction avec le joystick. Sans ballon : change de joueur.</span></div>
+            </li>
+            <li>
+              <span class="help-ico shoot"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="7.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 8l3.2 2.3-1.2 3.7h-4l-1.2-3.7z" fill="currentColor"/></svg></span>
+              <div><strong>Tir</strong><span>Maintiens le bouton pour charger la frappe, puis relâche. Vise un coin avec le joystick pendant la charge.</span></div>
+            </li>
+            <li>
+              <span class="help-ico tackle"><svg viewBox="0 0 24 24" width="20" height="20"><path d="M4 15l6-6m0 0l3 3-4 4m1-7h6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+              <div><strong>Tacle</strong><span>En défense, appuie pour tacler en glissade. Un tacle réussi récupère le ballon, un tacle raté te laisse au sol un instant.</span></div>
+            </li>
+            <li>
+              <span class="help-ico rule"><svg viewBox="0 0 24 24" width="20" height="20"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7v5.5l3.5 2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg></span>
+              <div><strong>Règles express</strong><span>Un match de 90 secondes en 5 contre 5. Égalité au bout du temps ? Place au <b>but en or</b> : 20 secondes pour marquer, le premier but fait gagner.</span></div>
+            </li>
+          </ul>
+          <p class="help-keys">Clavier : ZQSD / flèches pour bouger · Espace = tir ou tacle (maintenir) · K = passe ou changement · P = pause · M = son</p>
+          <button class="btn btn-primary btn-block" data-close="modal-help" type="button">COMPRIS, AU STADE !</button>
+        </div>
+      </div>
+
+      <!-- ===================== PAUSE ===================== -->
+      <div id="modal-pause" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="pause-title">
+        <div class="sheet sheet-small">
+          <div class="sheet-head">
+            <div>
+              <span class="eyebrow">MATCH EN COURS</span>
+              <h2 id="pause-title">PAUSE</h2>
+            </div>
+            <span class="pause-score" id="pause-score">0 – 0</span>
+          </div>
+          <div class="pause-actions">
+            <button id="btn-resume" class="btn btn-primary btn-block" type="button">REPRENDRE</button>
+            <button id="btn-restart" class="btn btn-ghost btn-block" type="button">RECOMMENCER</button>
+            <button id="btn-quit" class="btn btn-ghost btn-block btn-danger" type="button">QUITTER LE MATCH</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- ===================== RÉSULTAT ===================== -->
+      <section id="screen-result" class="screen screen-result hidden">
+        <div class="result-card">
+          <span class="eyebrow" id="res-kicker">TEMPS ÉCOULÉ</span>
+          <h2 class="res-title" id="res-title">VICTOIRE</h2>
+          <div class="res-score">
+            <div class="res-team">
+              <span class="res-dot" id="res-home-dot"></span>
+              <span id="res-home-name">ÉCLAIRS</span>
+            </div>
+            <div class="res-nums"><strong id="res-home-score">0</strong><i>:</i><strong id="res-away-score">0</strong></div>
+            <div class="res-team">
+              <span id="res-away-name">ORAGES</span>
+              <span class="res-dot away"></span>
+            </div>
+          </div>
+          <div class="res-scorers" id="res-scorers"></div>
+          <div class="res-stats" id="res-stats"></div>
+          <div class="res-actions">
+            <button id="btn-replay" class="btn btn-primary" type="button">
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M4.5 12a7.5 7.5 0 1 0 2.3-5.4M4 4.5v4.2h4.2" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              REJOUER
+            </button>
+            <button id="btn-menu" class="btn btn-ghost" type="button">MENU</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/engine.js"></script>
+  <script src="js/engine-ai.js"></script>
+  <script src="js/engine-ball.js"></script>
+  <script src="js/render.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/game.js"></script>
+</body>
+</html>

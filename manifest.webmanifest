@@ -1,0 +1,20 @@
+{
+  "name": "Foot Five — Football de salon 5v5",
+  "short_name": "Foot Five",
+  "description": "Le football de salon arcade 5 contre 5, pensé pour le mobile : 90 secondes, commandes tactiles et but en or.",
+  "lang": "fr",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#04121b",
+  "theme_color": "#04121b",
+  "categories": ["sports", "games"],
+  "icons": [
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
