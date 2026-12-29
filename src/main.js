@@ -2,7 +2,7 @@
 import { Game } from './game.js';
 import {
   REGIONS, WEAPONS, BOSSES, RARITY, ORIGINAL_IDS, ORIGINAL_REGION_SHORT, NPC_DIALOGS, WORLD_WIDTH,
-  GOD_LINES, GOD_FORMS, SANDBOX_SPOTS, isRealmX, dungeonAt,
+  GOD_LINES, GOD_FORMS, SANDBOX_SPOTS, isRealmX, dungeonAt, levelDamageBonus,
 } from './config.js';
 import { ARENAS, regionIndexAt } from './world.js';
 
@@ -17,6 +17,8 @@ window.__game = game;
 const el = {
   hud: $('hud'), screenTitle: $('screen-title'), screenPause: $('screen-pause'),
   screenMap: $('screen-map'), screenEnding: $('screen-ending'), screenSandbox: $('screen-sandbox'), dialog: $('dialog'),
+  screenInventory: $('screen-inventory'), invSummary: $('inv-summary'), invWeapons: $('inv-weapons'),
+  btnInvClose: $('btn-inv-close'), btnPauseInventory: $('btn-pause-inventory'),
   toasts: $('toasts'),
   level: $('hud-level'), hpFill: $('hud-hp-fill'), hpText: $('hud-hp-text'),
   stamFill: $('hud-stam-fill'), xpFill: $('hud-xp-fill'),
@@ -248,7 +250,75 @@ function updateHUD(dt) {
 
 // ─────────────────────────── Écrans & états ───────────────────────────
 let mapReturnState = 'playing';
+let inventoryReturnState = 'playing';
 let dialogState = null;
+
+function refreshInventory() {
+  const p = game.player;
+  const summary = [
+    ['Niveau', String(p.level)],
+    ['Éclats', String(p.shards)],
+    ['Potions', `${p.potions}/${p.maxPotions}`],
+    ['Originelles', `${p.originalsCount()} / 5`],
+  ];
+  el.invSummary.replaceChildren();
+  for (const [k, v] of summary) {
+    const box = document.createElement('div');
+    box.className = 'inv-stat';
+    const kk = document.createElement('small'); kk.textContent = k;
+    const vv = document.createElement('b'); vv.textContent = v;
+    box.append(kk, vv);
+    el.invSummary.appendChild(box);
+  }
+  el.invWeapons.replaceChildren();
+  p.weapons.forEach((slot, i) => {
+    const w = WEAPONS[slot.id];
+    if (!w) return;
+    const r = RARITY[w.rarity] || RARITY[0];
+    const col = w.glow || w.col || '#ffd479';
+    const dmg = w.dmg + (slot.upg || 0) * 3 + levelDamageBonus(p.level);
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `inv-item${i === p.equipped ? ' equipped' : ''}`;
+    btn.style.setProperty('--ic', col);
+    btn.dataset.weapon = w.id;
+    btn.setAttribute('aria-pressed', i === p.equipped ? 'true' : 'false');
+
+    const ico = document.createElement('span');
+    ico.className = 'inv-ico'; ico.textContent = KIND_ICON[w.kind] || '⚔';
+    const info = document.createElement('span');
+    info.className = 'inv-info';
+    const name = document.createElement('b'); name.textContent = w.name;
+    const sub = document.createElement('small');
+    sub.textContent = `${r.label} · Dégâts ${Math.round(dmg)}${slot.upg ? ` · +${slot.upg}` : ''}`;
+    sub.style.color = r.color;
+    info.append(name, sub);
+    const badge = document.createElement('span');
+    if (i === p.equipped) { badge.className = 'inv-badge'; badge.textContent = 'Équipée'; }
+    else if (w.original !== undefined || ORIGINAL_IDS.includes(w.id)) { badge.className = 'inv-badge orig'; badge.textContent = '✦'; }
+    btn.append(ico, info, badge);
+    btn.addEventListener('click', () => {
+      game.audio.play('click');
+      p.equip(i);
+      updateWeaponCard(p.currentWeapon());
+      refreshInventory();
+    });
+    el.invWeapons.appendChild(btn);
+  });
+}
+
+function openInventory(fromState = 'playing') {
+  if (fromState !== 'playing' && fromState !== 'paused') return;
+  inventoryReturnState = fromState === 'paused' ? 'paused' : 'playing';
+  game.audio.play('click');
+  refreshInventory();
+  game.setState('inventory');
+}
+function closeInventory() {
+  if (game.state !== 'inventory') return;
+  game.audio.play('click');
+  game.setState(inventoryReturnState);
+}
 
 function refreshPause() {
   const p = game.player;
@@ -302,12 +372,14 @@ function handleStateChange(state) {
   el.screenTitle.classList.toggle('hidden', state !== 'title');
   el.screenPause.classList.toggle('hidden', state !== 'paused');
   el.screenMap.classList.toggle('hidden', state !== 'map');
+  el.screenInventory.classList.toggle('hidden', state !== 'inventory');
   el.screenEnding.classList.toggle('hidden', state !== 'ending');
   el.screenSandbox.classList.toggle('hidden', state !== 'sandbox');
   if (state !== 'dialog') { el.dialog.classList.add('hidden'); dialogState = null; }
   document.body.classList.toggle('in-game', inGame);
   if (state === 'title') refreshTitle();
   if (state === 'paused') refreshPause();
+  if (state === 'inventory') refreshInventory();
   if (state === 'map') {
     try { game.renderer.drawWorldMap(el.worldmap, game); } catch { /* canvas indisponible */ }
   }
@@ -602,8 +674,14 @@ game.onFrame = (dt) => {
     if (s === 'playing') pauseGame();
     else if (s === 'paused') resumeGame();
     else if (s === 'map') closeMap();
+    else if (s === 'inventory') closeInventory();
     else if (s === 'sandbox') closeSandbox();
     else if (s === 'dialog') closeDialog();
+  }
+  if (inp.wasPressed('KeyI') || inp.touch.inventory) {
+    if (s === 'playing') openInventory('playing');
+    else if (s === 'paused') openInventory('paused');
+    else if (s === 'inventory') closeInventory();
   }
   if (inp.wasPressed(['Tab', 'KeyM'])) {
     if (s === 'playing' || s === 'paused') openMap(s);
@@ -631,6 +709,8 @@ el.btnPauseSound.addEventListener('click', (e) => { e.currentTarget.blur(); togg
 el.hudMap.addEventListener('click', (e) => { e.currentTarget.blur(); if (game.state === 'playing' || game.state === 'paused') openMap(game.state); });
 el.hudPause.addEventListener('click', (e) => { e.currentTarget.blur(); pauseGame(); });
 el.btnResume.addEventListener('click', (e) => { e.currentTarget.blur(); resumeGame(); });
+el.btnPauseInventory.addEventListener('click', (e) => { e.currentTarget.blur(); openInventory('paused'); });
+el.btnInvClose.addEventListener('click', (e) => { e.currentTarget.blur(); closeInventory(); });
 el.btnPauseMap.addEventListener('click', (e) => { e.currentTarget.blur(); openMap('paused'); });
 el.btnPauseSave.addEventListener('click', (e) => { e.currentTarget.blur(); game.saveGame(true); });
 el.btnPauseQuit.addEventListener('click', (e) => {

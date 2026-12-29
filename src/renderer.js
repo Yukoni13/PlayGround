@@ -240,10 +240,15 @@ export class Renderer {
     while (this.trail.length && this.trail[0].life <= 0) this.trail.shift();
     if (p.attackT >= 0) {
       const prog = p.attackT / p.attackDur;
-      if (prog > 0.08 && prog < 0.86) {
+      // La traînée ne suit que la frappe utile (armement -> suivi), pas tout le retour.
+      if (prog > 0.12 && prog < 0.82) {
         const hand = p.parts[4];
-        this.trail.push({ x: p.weaponTip.x, y: p.weaponTip.y, hx: hand.x, hy: hand.y, life: 0.14, max: 0.14, dirx: p.weaponDir.x, diry: p.weaponDir.y });
-        if (this.trail.length > 26) this.trail.shift();
+        this.trail.push({
+          x: p.weaponTip.x, y: p.weaponTip.y, hx: hand.x, hy: hand.y,
+          life: 0.16, max: 0.16, dirx: p.weaponDir.x, diry: p.weaponDir.y,
+          sp: p.swingSpeed || 0,
+        });
+        if (this.trail.length > 34) this.trail.shift();
       }
     }
     if (this.trail.length < 2) return;
@@ -255,17 +260,18 @@ export class Renderer {
       const a = this.trail[i - 1], b = this.trail[i];
       const al = clamp(b.life / b.max, 0, 1);
       const load = 1 - al;
+      const speedK = clamp((b.sp || 0) / 1650, 0.3, 1.15);
       // croissant : bord externe = pointe de l'arme, bord interne = 55% de l'allonge
       const iax = lerp(b.hx, b.x, 0.52), iay = lerp(b.hy, b.y, 0.52);
       const iax0 = lerp(a.hx, a.x, 0.52), iay0 = lerp(a.hy, a.y, 0.52);
-      ctx.fillStyle = rgba(col, 0.12 + al * 0.22);
+      ctx.fillStyle = rgba(col, (0.1 + al * 0.22) * speedK);
       ctx.beginPath();
       ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.lineTo(iax, iay); ctx.lineTo(iax0, iay0); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = rgba(load > 0.5 ? '#ffffff' : col, 0.25 + al * 0.6);
-      ctx.lineWidth = 1.5 + al * 5;
+      ctx.strokeStyle = rgba(load > 0.5 ? '#ffffff' : col, (0.22 + al * 0.62) * speedK);
+      ctx.lineWidth = 1.2 + al * (3.8 + speedK * 2.4);
       ctx.lineCap = 'round';
       ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-      ctx.strokeStyle = rgba(col, 0.15 + al * 0.25); ctx.lineWidth = 1.5;
+      ctx.strokeStyle = rgba(col, 0.14 + al * 0.26); ctx.lineWidth = 1.4;
       ctx.beginPath(); ctx.moveTo(iax0, iay0); ctx.lineTo(iax, iay); ctx.stroke();
     }
     ctx.restore();
@@ -297,36 +303,35 @@ export class Renderer {
   drawAimStick(ctx, game) {
     const s = game.input.aimStick;
     const p = game.player;
-    // Repère visuel du stick droit (orientation du bras) autour du joueur
+    // Repère visuel de visée autour du joueur (le pad droit reste la commande tactile)
     const z = game.camera.zoom;
     const sx = this.w / 2 + (p.x - game.camera.x) * z;
     const sy = this.h * 0.6 + ((p.y - 58) - game.camera.y) * z;
+    const active = !!(s && s.active);
     ctx.save();
-    ctx.strokeStyle = 'rgba(255,224,150,0.22)'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(sx, sy, 40, 0, TAU); ctx.stroke();
-    // Zone tactile du joystick droit : repère discret quand le joueur ne vise pas
-    if (!s || !s.active) {
-      const hx = this.w * 0.80, hy = this.h * 0.55;
-      ctx.setLineDash([5, 6]);
-      ctx.strokeStyle = 'rgba(255,232,170,0.28)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(hx, hy, 34, 0, TAU); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.fillStyle = 'rgba(255,244,214,0.55)';
-      ctx.font = '700 10px system-ui, sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('VISER · FRAPPER', hx, hy + 54);
-    }
-    if (s && s.active) {
-      // Joystick virtuel sous le doigt + direction transmise au bras/à l'arme
-      const bx = s.ox, by = s.oy;
-      ctx.strokeStyle = 'rgba(255,224,150,0.45)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(bx, by, 46, 0, TAU); ctx.stroke();
-      const kx = bx + s.x * 46, ky = by + s.y * 46;
-      ctx.strokeStyle = 'rgba(255,232,170,0.85)'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + s.x * 40, sy + s.y * 40); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,232,170,0.9)';
-      ctx.beginPath(); ctx.arc(kx, ky, 16, 0, TAU); ctx.fill();
-      ctx.fillStyle = 'rgba(80,45,10,0.9)';
-      ctx.beginPath(); ctx.arc(kx, ky, 6, 0, TAU); ctx.fill();
+    ctx.strokeStyle = active ? 'rgba(143,230,255,0.52)' : 'rgba(255,224,150,0.16)';
+    ctx.lineWidth = active ? 2 : 1.5;
+    ctx.beginPath(); ctx.arc(sx, sy, 38, 0, TAU); ctx.stroke();
+    if (active) {
+      const mag = Math.hypot(s.x, s.y) || 1;
+      const ux = s.x / mag, uy = s.y / mag;
+      const len = 38 * Math.min(1, mag);
+      // Ligne de visée + pointe lumineuse : on voit immédiatement où le bras frappera.
+      ctx.strokeStyle = 'rgba(255,232,170,0.85)'; ctx.lineWidth = 3; ctx.lineCap = 'round';
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + ux * len, sy + uy * len); ctx.stroke();
+      ctx.fillStyle = 'rgba(143,230,255,0.95)';
+      ctx.beginPath(); ctx.arc(sx + ux * len, sy + uy * len, 5, 0, TAU); ctx.fill();
+      // Stick virtuel sous le doigt uniquement quand le doigt est posé hors des pads.
+      if (s.source === 'canvas') {
+        const bx = s.ox, by = s.oy;
+        ctx.strokeStyle = 'rgba(255,224,150,0.42)'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(bx, by, 46, 0, TAU); ctx.stroke();
+        const kx = bx + s.x * 46, ky = by + s.y * 46;
+        ctx.fillStyle = 'rgba(255,232,170,0.9)';
+        ctx.beginPath(); ctx.arc(kx, ky, 16, 0, TAU); ctx.fill();
+        ctx.fillStyle = 'rgba(80,45,10,0.9)';
+        ctx.beginPath(); ctx.arc(kx, ky, 6, 0, TAU); ctx.fill();
+      }
     }
     ctx.restore();
   }
