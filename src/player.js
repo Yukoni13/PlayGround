@@ -24,6 +24,13 @@ export class Player {
     this.phase = 0;
     this.attackT = -1; this.attackDur = 0.4; this.attackCd = 0; this.swingFlip = false;
     this.swingSide = 1; this.swingAim = 0; this.swingSpeed = 0;
+    // Arme tenue physique : angle et vitesse angulaire réels (inertie, couple de contrôle).
+    this.weaponAngle = 0; this.weaponAngVel = 0; this.weaponAngleReady = false;
+    this.swingT = 0; this.swingActive = 0; this.swingCd = 0; this.attackKind = null;
+    this.prevAttackHeld = false; this.tipSpeed = 0; this.scrapeCd = 0;
+    // Équilibre du corps : les coups encaissés font vaciller puis chuter le ragdoll.
+    this.balance = 100; this.maxBalance = 100; this.balanceDelay = 0;
+    this.downT = 0; this.getupT = 0;
     this.attackId = 0; this.hitSet = new Set(); this.combo = 0; this.comboT = 0; this.comboCount = 0;
     this.dashT = 0; this.dashCd = 0; this.dashDir = 1; this.dashVec = { x: 1, y: 0 }; this.airDashUsed = false;
     this.afterimageT = 0;
@@ -76,6 +83,17 @@ export class Player {
     set(FOOT_L, x - 7, y - 3);
     set(KNEE_R, x + 6, y - 24);
     set(FOOT_R, x + 7, y - 3);
+    // Réinitialise aussi la géométrie de l'arme pour éviter une vitesse de pointe
+    // artificielle (saut de position) après téléportation, réapparition ou changement de zone.
+    const handR = this.parts[HAND_R];
+    this.weaponDir.x = this.facing; this.weaponDir.y = 0;
+    this.weaponTip.x = handR.x + this.facing * 50; this.weaponTip.y = handR.y;
+    this._prevHand.x = handR.x; this._prevHand.y = handR.y;
+    this.tipVel.x = 0; this.tipVel.y = 0;
+    this.handVel.x = 0; this.handVel.y = 0;
+    // Un téléportement / une réapparition interrompt aussi toute frappe en cours.
+    this.attackT = -1; this.swingActive = 0; this.swingT = 0; this.attackKind = null;
+    this.weaponAngleReady = false; this.weaponAngVel = 0; this.scrapeCd = 0;
     for (let i = 0; i < SCARF_N; i++) {
       const s = this.scarf[i];
       s.x = s.px = x - this.facing * (4 + i * 6);
@@ -104,6 +122,8 @@ export class Player {
     if (this.equipped === index) return;
     this.equipped = index;
     this.attackT = -1; this.attackCd = 0.12;
+    this.swingActive = 0; this.swingT = 0; this.weaponAngVel = 0;
+    this.attackKind = null; this.weaponAngleReady = false;
     const w = this.currentWeapon();
     this.game.onWeaponChanged && this.game.onWeaponChanged(w);
   }
@@ -114,7 +134,7 @@ export class Player {
 
   // ─────────────────────────── Dégâts ───────────────────────────
   takeDamage(amount, dirX, game, cause = 'hit') {
-    if (this.invuln > 0 || game.state !== 'playing' || game.godMode) return false;
+    if (this.invuln > 0 || this.downT > 0 || this.getupT > 0 || game.state !== 'playing' || game.godMode) return false;
     amount = Math.max(1, Math.round(amount));
     this.hp -= amount;
     this.invuln = 0.62;
@@ -125,15 +145,38 @@ export class Player {
     this.onGround = false;
     this.attackT = -1;
     this.dashT = 0;
+    this.swingActive = 0; this.attackKind = null;
     this.comboCount = 0;
     // Le ragdoll encaisse le coup : tout le corps est projeté avant de se rétablir.
     this.kickRagdoll(dirX, 15, 0.4);
     game.onPlayerHurt(amount, cause);
+    if (this.hp > 0 && cause !== 'lava') {
+      // Jauge d'équilibre : à zéro, le corps est renversé au sol (ragdoll mou puis relèvement).
+      this.balance -= amount * 1.25 + 6;
+      this.balanceDelay = 1.8;
+      if (this.balance <= 0) this.knockdown(dirX, game);
+    }
     if (this.hp <= 0) {
       this.hp = 0;
       game.onPlayerDeath();
     }
     return true;
+  }
+
+  // Renversé : le ragdoll s'effondre, glisse au sol, puis se relève avec une courte protection.
+  knockdown(dirX, game) {
+    this.balance = this.maxBalance;
+    this.balanceDelay = 2.6;
+    this.downT = 0.9; this.getupT = 0; this.stunT = 0;
+    this.attackT = -1; this.swingActive = 0; this.attackKind = null;
+    this.dashT = 0; this.weaponAngVel = 0;
+    this.vx = dirX * 260; this.vy = -200; this.onGround = false;
+    // Le coup initial a déjà projeté le ragdoll : on ajoute juste assez d'élan pour la chute.
+    this.kickRagdoll(dirX, 5, 0.25);
+    game.floatText(this.x, this.y - 128, 'À TERRE', '#ffb15e', 1.0, 20);
+    game.emitShock(this.x, this.y - 26, 90, '#ffb15e');
+    game.shake(12);
+    game.audio.play('heavy');
   }
   heal(n) {
     const before = this.hp;
@@ -185,7 +228,7 @@ export class Player {
       if (input.wasPressed(['Digit3'])) this.equip(2);
       if (input.wasPressed(['Digit4'])) this.equip(3);
       if (input.wasPressed(['Digit5'])) this.equip(4);
-      this._moveX = this.stunT > 0 ? 0 : moveX;
+      this._moveX = (this.stunT > 0 || this.downT > 0 || this.getupT > 0) ? 0 : moveX;
     } else {
       this._moveX = 0;
       this.jumpBuf = 0;
@@ -196,6 +239,8 @@ export class Player {
     this.stunT = Math.max(0, this.stunT - dt);
     this.dashCd = Math.max(0, this.dashCd - dt);
     this.attackCd = Math.max(0, this.attackCd - dt);
+    this.swingCd = Math.max(0, this.swingCd - dt);
+    this.scrapeCd = Math.max(0, this.scrapeCd - dt);
     this.potionCd = Math.max(0, this.potionCd - dt);
     this.hurtFlash = Math.max(0, this.hurtFlash - dt);
     this.jumpBuf = Math.max(0, this.jumpBuf - dt);
@@ -204,20 +249,47 @@ export class Player {
     this.stamDelay = Math.max(0, this.stamDelay - dt);
     if (this.stamDelay <= 0 && this.dashT <= 0) this.stamina = Math.min(PLAYER_BASE.stamina, this.stamina + 26 * dt);
 
+    // Équilibre : se recharge après un court répit ; renversement puis relèvement.
+    this.balanceDelay = Math.max(0, this.balanceDelay - dt);
+    if (this.balanceDelay <= 0 && this.downT <= 0) this.balance = Math.min(this.maxBalance, this.balance + 24 * dt);
+    if (this.downT > 0) {
+      this.downT = Math.max(0, this.downT - dt);
+      if (this.downT <= 0) { this.getupT = 0.42; this.invuln = Math.max(this.invuln, 0.6); }
+    } else if (this.getupT > 0) {
+      this.getupT = Math.max(0, this.getupT - dt);
+    }
+
     // Ruée directionnelle : clavier (Maj/K) ou double-tap du joystick gauche.
     if (dashVec) this.tryDash(dashVec, game);
 
-    // Attaque
-    if (this.attackT >= 0) {
-      this.attackT += dt;
-      if (this.attackT >= this.attackDur) {
-        this.attackT = -1;
-        this.attackCd = 0.045;
+    // Combat : frappe physique des armes tenues (couple/inertie) ou poussée des poings/lances.
+    const w = this.currentWeapon();
+    const swung = w.kind !== 'fist' && w.kind !== 'spear';
+    const attackHeld = !!(input && input.attackHeld);
+    const attackJust = attackHeld && !this.prevAttackHeld;
+    this.prevAttackHeld = attackHeld;
+    const canAct = this.stunT <= 0 && this.dashT <= 0 && this.downT <= 0 && this.getupT <= 0;
+    if (swung) {
+      this.swingActive = Math.max(0, this.swingActive - dt);
+      this.swingT += dt;
+      const interval = 0.30 + w.weight * 0.16;
+      if (canAct && this.stamina >= 3) {
+        const press = attackJust && this.swingCd <= 0;
+        const holdNext = attackHeld && this.swingCd <= 0 && this.swingT >= interval && (this.swingActive <= 0 || this.swingT > interval + 0.12);
+        if (press || holdNext) this.triggerSwing(game, w);
       }
-    }
-    const wantAttack = input && input.attackHeld;
-    if (wantAttack && this.attackT < 0 && this.attackCd <= 0 && this.stunT <= 0 && this.dashT <= 0 && this.stamina >= 3) {
-      this.startAttack(game);
+    } else {
+      if (this.attackT >= 0) {
+        this.attackT += dt;
+        if (this.attackT >= this.attackDur) {
+          this.attackT = -1;
+          this.attackKind = null;
+          this.attackCd = 0.045;
+        }
+      }
+      if (canAct && attackHeld && this.attackT < 0 && this.attackCd <= 0 && this.stamina >= 3) {
+        this.startAttack(game);
+      }
     }
 
     // Déplacement
@@ -255,7 +327,7 @@ export class Player {
 
     // Saut
     this.coyote = this.onGround ? 0.1 : Math.max(0, this.coyote - dt);
-    if (this.jumpBuf > 0 && this.coyote > 0 && this.stunT <= 0 && this.dashT <= 0) {
+    if (this.jumpBuf > 0 && this.coyote > 0 && this.stunT <= 0 && this.dashT <= 0 && this.downT <= 0 && this.getupT <= 0) {
       this.jumpBuf = 0; this.coyote = 0;
       this.vy = -PLAYER_BASE.jump; this.onGround = false;
       game.audio.play('jump');
@@ -304,18 +376,109 @@ export class Player {
       }
     } else this.lavaTick = 0.15;
 
+    // Physique de l'arme tenue : couple de contrôle limité par l'inertie (avant le ragdoll).
+    if (swung) this.updateWeaponPhysics(dt, w, attackHeld, canAct);
+    else {
+      // Poings / lances : l'orientation suit directement la visée / la poussée.
+      const aimA = this.aimAngle();
+      if (!this.attackKind) { this.weaponAngle = aimA; this.weaponAngVel = 0; }
+    }
+
     this.simulateRagdoll(dt, game);
 
-    // Attaque : détection des coups
-    if (this.attackT >= 0) {
+    // Attaque : détection des coups.
+    if (swung) {
+      if (this.swingActive > 0 && this.swingT > 0.025) {
+        const tipSpeed = Math.hypot(this.tipVel.x, this.tipVel.y);
+        if (Math.abs(this.weaponAngVel) > 0.85 || tipSpeed > 210) {
+          // Frotte le sol : étincelles et perte d'élan (physique de l'arme).
+          if (this.scrapeCd <= 0 && this.weaponTip.y > groundY(this.weaponTip.x) - 3 && this.tipVel.y > 180) {
+            this.scrapeCd = 0.16;
+            this.weaponAngVel *= -0.18;
+            game.spark(this.weaponTip.x, groundY(this.weaponTip.x) - 2, w.glow || '#ffe0a8', 6, 170, 0.26);
+            game.audio.play('hit');
+            game.shake(1.4);
+          }
+          this.resolveHits(game);
+        }
+      }
+    } else if (this.attackT >= 0) {
       const p = this.attackT / this.attackDur;
       if (p >= 0.16 && p <= 0.82) this.resolveHits(game);
     }
   }
 
+  // Angle visé depuis l'épaule (ou le centre du buste) vers le pointeur / joystick droit.
+  aimAngle() {
+    const sh = this.parts[CHEST];
+    const ox = sh ? sh.x + this.facing * 6 : this.x;
+    const oy = sh ? sh.y + 2 : this.y - 75;
+    return Math.atan2(this.aim.y - oy, this.aim.x - ox);
+  }
+
+  // Impulsion de frappe : bras armé à contre-sens, puis le couple physique ramène l'arme vers la visée.
+  triggerSwing(game, w) {
+    const aimA = this.aimAngle();
+    if (Math.abs(this.aim.x - this.x) > 12) this.facing = this.aim.x > this.x ? 1 : -1;
+    if (!this.weaponAngleReady) { this.weaponAngle = aimA; this.weaponAngleReady = true; this.weaponAngVel = 0; }
+    const aw = this.weaponAngle;
+    let diff = aimA - aw;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    // Inertie normalisée : plus l'arme est lourde et longue, plus elle est difficile à accélérer.
+    const Jn = w.weight * Math.pow(w.reach / 62, 2);
+    const kick = 9.2 * Math.pow(1 + Jn * 0.7, -0.35);
+    const kickDir = Math.abs(diff) > 0.15 ? -Math.sign(diff) : -this.swingSide;
+    this.swingSide = -this.swingSide;
+    this.swingFlip = !this.swingFlip;
+    this.weaponAngVel += kickDir * kick;
+    this.swingT = 0; this.swingActive = 0.52;
+    this.swingCd = 0.24 + w.weight * 0.12;
+    this.attackDur = 0.30 + w.weight * 0.10;
+    this.attackT = 0;
+    this.attackKind = 'swing';
+    this.attackId++;
+    this.hitSet.clear();
+    const cost = 2.6 + w.weight * 4.2;
+    this.stamina = Math.max(0, this.stamina - cost);
+    this.stamDelay = 0.4;
+    // Léger pas d'appui dans la direction du coup.
+    this.vx += this.facing * (24 + Math.min(60, w.weight * 30));
+    game.audio.play(w.weight > 1.2 ? 'heavy' : 'swing');
+    const hand = this.parts[HAND_R];
+    const ca = Math.cos(aimA), sa = Math.sin(aimA);
+    if (hand) game.burst(hand.x + ca * 18, hand.y + sa * 18, w.glow || '#fff1cf', 3, 70, 0.24);
+  }
+
+  // Couple de contrôle à capacité limitée : l'arme a une vraie inertie de rotation.
+  updateWeaponPhysics(dt, w, attackHeld, canAct) {
+    const aimA = this.aimAngle();
+    if (!this.weaponAngleReady) {
+      this.weaponAngle = aimA; this.weaponAngleReady = true; this.weaponAngVel = 0;
+    }
+    const Jn = w.weight * Math.pow(w.reach / 62, 2);
+    const jPow = Math.pow(Jn, 0.35);
+    const control = canAct ? 1 : 0.22;
+    const strikeMult = attackHeld ? 1.14 : 1;
+    const omegaCap = 15.5 * control * strikeMult / (1 + jPow * 0.55);
+    const alphaCap = 118 * control / (1 + jPow * 0.9);
+    const diff = Math.atan2(Math.sin(aimA - this.weaponAngle), Math.cos(aimA - this.weaponAngle));
+    const omegaDes = clamp(diff * 9.5, -omegaCap, omegaCap);
+    const alpha = clamp((omegaDes - this.weaponAngVel) * 11.5, -alphaCap, alphaCap);
+    this.weaponAngVel += alpha * dt;
+    this.weaponAngVel *= Math.pow(0.997, dt * 60);
+    this.weaponAngle += this.weaponAngVel * dt;
+    if (this.weaponAngle > Math.PI) this.weaponAngle -= Math.PI * 2;
+    else if (this.weaponAngle < -Math.PI) this.weaponAngle += Math.PI * 2;
+    if (this.attackT >= 0) {
+      this.attackT += dt;
+      if (this.attackT >= this.attackDur) { this.attackT = -1; this.attackKind = null; }
+    }
+  }
+
   // Ruée dans la direction du joystick gauche (ou du déplacement clavier).
   tryDash(mv, game) {
-    if (this.dashCd > 0 || this.stunT > 0 || this.stamina < PLAYER_BASE.dashCost) return false;
+    if (this.dashCd > 0 || this.stunT > 0 || this.stamina < PLAYER_BASE.dashCost || this.downT > 0 || this.getupT > 0) return false;
     if (!this.onGround && this.airDashUsed) return false;
     let dx = 0, dy = 0;
     if (typeof mv === 'number') dx = mv;
@@ -346,7 +509,7 @@ export class Player {
       this.onGround = false; this.coyote = 0; this.y -= 2;
     }
     this.vy = grounded && dy >= 0 ? 0 : dy * PLAYER_BASE.dashSpeed * 0.86;
-    this.attackT = -1;
+    this.attackT = -1; this.swingActive = 0; this.attackKind = null;
     game.audio.play('dash');
     game.spawnAfterimage(this);
     return true;
@@ -357,6 +520,7 @@ export class Player {
     if (Math.abs(this.aim.x - this.x) > 12) this.facing = this.aim.x > this.x ? 1 : -1;
     this.attackDur = 0.24 + w.weight * 0.145;
     this.attackT = 0;
+    this.attackKind = 'thrust';
     this.swingFlip = !this.swingFlip;
     this.swingSide = this.swingFlip ? 1 : -1;
     const sh = this.parts[CHEST];
@@ -379,7 +543,8 @@ export class Player {
     const base = PLAYER_BASE;
     const speedN = clamp(Math.abs(this.vx) / base.speed, 0, 1.5);
     const grounded = this.onGround;
-    const limp = this.stunT > 0 || this.dead;
+    const limp = this.stunT > 0 || this.dead || this.downT > 0;
+    const gettingUp = this.getupT > 0;
     const dashing = this.dashT > 0;
     const attacking = this.attackT >= 0;
     const w = this.currentWeapon();
@@ -420,7 +585,7 @@ export class Player {
       }
 
       // 2. Guidage actif (ressorts positionnels)
-      const dmgDrive = limp ? 0.05 : 1;
+      const dmgDrive = limp ? 0.05 : gettingUp ? 0.38 : 1;
       // torse
       this._driveP(P[PELVIS], pelvisT.x, pelvisT.y, (grounded ? 0.62 : 0.42) * dmgDrive);
       this._driveP(P[CHEST], chestT.x, chestT.y, (grounded ? 0.5 : 0.36) * dmgDrive);
@@ -458,8 +623,9 @@ export class Player {
         kLx = P[PELVIS].x - this.facing * 3; kLy = P[PELVIS].y + 20;
         kRx = P[PELVIS].x + this.facing * 11; kRy = P[PELVIS].y + 14;
       }
-      const legF = limp ? 0.03 : (grounded && !dashing ? 0.55 : 0.14);
-      const kneeF = limp ? 0.03 : (grounded && !dashing ? 0.42 : 0.16);
+      const upMul = gettingUp ? 0.45 : 1;
+      const legF = limp ? 0.03 : (grounded && !dashing ? 0.55 : 0.14) * upMul;
+      const kneeF = limp ? 0.03 : (grounded && !dashing ? 0.42 : 0.16) * upMul;
       this._driveP(P[FOOT_L], fLx, fLy, legF);
       this._driveP(P[FOOT_R], fRx, fRy, legF);
       this._driveP(P[KNEE_L], kLx, kLy, kneeF);
@@ -473,7 +639,7 @@ export class Player {
       if (grounded) { hlTx = shL.x - this.facing * 15 - this.vx * 0.012 + sway; hlTy = shL.y + 19; }
       else { hlTx = shL.x - this.facing * 17 + clamp(this.vx * 0.02, -8, 8); hlTy = shL.y + 8 + sway; }
       const elbL = this._ikElbow(shL, { x: hlTx, y: hlTy }, 21, 21, -this.facing);
-      const armLF = limp ? 0.03 : 0.32;
+      const armLF = limp ? 0.03 : 0.32 * (gettingUp ? 0.45 : 1);
       this._driveP(P[ELBOW_L], elbL.x, elbL.y, armLF * 0.9);
       this._driveP(P[HAND_L], hlTx, hlTy, armLF);
 
@@ -481,7 +647,7 @@ export class Player {
       const shR = { x: chestNow.x + this.facing * 6, y: chestNow.y + 2 };
       const target = this.computeArmTarget(shR, w);
       const elbR = this._ikElbow(shR, target, 21, 21, 1);
-      const armRF = limp ? 0.04 : (attacking ? 0.78 - Math.min(0.17, w.weight * 0.105) : 0.55);
+      const armRF = limp ? 0.04 : ((attacking ? 0.78 - Math.min(0.17, w.weight * 0.105) : 0.55) * (gettingUp ? 0.45 : 1));
       this._driveP(P[ELBOW_R], elbR.x, elbR.y, armRF * 0.85);
       this._driveP(P[HAND_R], target.x, target.y, armRF);
 
@@ -515,27 +681,48 @@ export class Player {
     const hand = P[HAND_R];
     const chest = P[CHEST];
     const shR = { x: chest.x + this.facing * 6, y: chest.y + 2 };
-    let wx = hand.x - shR.x, wy = hand.y - shR.y;
-    let wl = Math.hypot(wx, wy) || 1;
-    wx /= wl; wy /= wl;
     const hvx = (hand.x - prevHand.x) / Math.max(dt, 0.001), hvy = (hand.y - prevHand.y) / Math.max(dt, 0.001);
     this.handVel.x = hvx; this.handVel.y = hvy;
     this._prevHand.x = prevHand.x; this._prevHand.y = prevHand.y;
     this._prevDir.x = prevDirX; this._prevDir.y = prevDirY;
-    const hsp = Math.hypot(hvx, hvy);
-    if (attacking && hsp > 60) {
-      const blend = Math.min(0.45, hsp / 1800);
-      wx = lerp(wx, hvx / hsp, blend); wy = lerp(wy, hvy / hsp, blend);
-      const l2 = Math.hypot(wx, wy) || 1; wx /= l2; wy /= l2;
+    const isSwung = w.kind !== 'fist' && w.kind !== 'spear';
+    let wx, wy;
+    if (isSwung) {
+      // L'arme physique impose son angle : la main et le ragdoll suivent le manche.
+      wx = Math.cos(this.weaponAngle); wy = Math.sin(this.weaponAngle);
+    } else {
+      let dx = hand.x - shR.x, dy = hand.y - shR.y;
+      const dl = Math.hypot(dx, dy) || 1;
+      wx = dx / dl; wy = dy / dl;
+      const hsp = Math.hypot(hvx, hvy);
+      if (attacking && hsp > 60) {
+        const blend = Math.min(0.45, hsp / 1800);
+        wx = lerp(wx, hvx / hsp, blend); wy = lerp(wy, hvy / hsp, blend);
+        const l2 = Math.hypot(wx, wy) || 1; wx /= l2; wy /= l2;
+      }
+      this.weaponAngle = Math.atan2(wy, wx);
+      this.weaponAngVel = 0;
     }
     this.weaponDir.x = wx; this.weaponDir.y = wy;
     const reach = w.kind === 'fist' ? 4 : w.reach;
     this.weaponTip.x = hand.x + wx * reach;
     this.weaponTip.y = hand.y + wy * reach;
     const invDt = 1 / Math.max(dt, 0.001);
-    this.tipVel.x = (this.weaponTip.x - prevTipX) * invDt;
-    this.tipVel.y = (this.weaponTip.y - prevTipY) * invDt;
+    const pvx = (this.weaponTip.x - prevTipX) * invDt;
+    const pvy = (this.weaponTip.y - prevTipY) * invDt;
+    if (isSwung) {
+      // Vitesse de pointe = rotation réelle de l'arme + élan du corps.
+      const ang = this.weaponAngVel;
+      const avx = hvx - wy * ang * reach;
+      const avy = hvy + wx * ang * reach;
+      this.tipVel.x = pvx * 0.45 + avx * 0.55;
+      this.tipVel.y = pvy * 0.45 + avy * 0.55;
+    } else {
+      this.tipVel.x = pvx;
+      this.tipVel.y = pvy;
+    }
     this.swingSpeed = Math.hypot(this.tipVel.x, this.tipVel.y);
+    this.tipSpeed = this.swingSpeed;
 
     // Écharpe physique
     this.simulateScarf(dt);
@@ -559,63 +746,40 @@ export class Player {
     const aim = this.aim;
     const curAim = Math.atan2(aim.y - shR.y, aim.x - shR.x);
     const restR = clamp(Math.hypot(aim.x - shR.x, aim.y - shR.y) || 1, 25, 41);
-    if (this.attackT >= 0) {
+    const isThrust = w.kind === 'spear' || w.kind === 'fist';
+    if (isThrust && this.attackT >= 0) {
       const p = clamp(this.attackT / this.attackDur, 0, 1);
-      // La trajectoire est capturée au départ : le bras arme à contre-sens,
-      // accélère selon l'inertie de l'arme, puis prolonge le mouvement (suivi).
+      // La trajectoire est capturée au départ : le bras se replie puis détend la frappe.
       const dirA = this.swingAim;
       const dx = Math.cos(dirA), dy = Math.sin(dirA);
-      if (w.kind === 'spear' || w.kind === 'fist') {
-        const isSpear = w.kind === 'spear';
-        const baseR = isSpear ? 18 : 15;
-        const reachR = isSpear ? 44 : 42;
-        const windEnd = isSpear ? 0.12 : 0.1;
-        const recoverStart = 0.78;
-        if (p < windEnd) {
-          // Armement : le bras se replie souplement depuis sa garde.
-          const r = lerp(restR, baseR, smooth(p / windEnd));
-          return { x: shR.x + dx * r, y: shR.y + dy * r };
-        }
-        if (p < recoverStart) {
-          // Frappe en ligne droite : détente puis retour, avec un pic de vitesse au centre.
-          const k = (p - windEnd) / (recoverStart - windEnd);
-          const thrust = Math.pow(Math.sin(k * Math.PI), isSpear ? 0.82 : 0.85);
-          const r = baseR + (reachR - baseR) * thrust;
-          return { x: shR.x + dx * r, y: shR.y + dy * r };
-        }
-        // Récupération : le bras revient vers la garde tout en suivant la visée courante.
-        const k = smooth((p - recoverStart) / (1 - recoverStart));
-        let diffA = curAim - dirA;
-        while (diffA > Math.PI) diffA -= Math.PI * 2;
-        while (diffA < -Math.PI) diffA += Math.PI * 2;
-        const ang = dirA + diffA * k;
-        const r = lerp(baseR, restR, k);
-        return { x: shR.x + Math.cos(ang) * r, y: shR.y + Math.sin(ang) * r };
-      }
-      const sweep = clamp(((w.arc || 130) * Math.PI / 180) * 0.86, 1.1, 2.85);
-      const side = this.swingSide || 1;
-      const windEnd = 0.17, strikeEnd = 0.67;
-      const startA = dirA - side * sweep * 0.54;
-      const endA = dirA + side * sweep * 0.6;
-      let ang, r;
+      const isSpear = w.kind === 'spear';
+      const baseR = isSpear ? 18 : 15;
+      const reachR = isSpear ? 44 : 42;
+      const windEnd = isSpear ? 0.12 : 0.1;
+      const recoverStart = 0.78;
       if (p < windEnd) {
-        // Armement : la masse recule à contre-sens avant la frappe.
-        const k = smooth(p / windEnd);
-        ang = lerp(dirA, startA, k);
-        r = lerp(restR, 41, k);
-      } else if (p < strikeEnd) {
-        // Frappe : couple maximal au milieu de l'arc, accélération puis traversée.
-        const k = clamp((p - windEnd) / (strikeEnd - windEnd), 0, 1);
-        const e = k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2;
-        ang = lerp(startA, endA, e);
-        r = 41 + 0.85 * Math.sin(k * Math.PI);
-      } else {
-        // Suivi amorti : retour progressif vers la visée courante et la garde.
-        const k = smooth((p - strikeEnd) / (1 - strikeEnd));
-        ang = lerp(endA, curAim, k);
-        r = lerp(41, restR, k);
+        const r = lerp(restR, baseR, smooth(p / windEnd));
+        return { x: shR.x + dx * r, y: shR.y + dy * r };
       }
+      if (p < recoverStart) {
+        const k = (p - windEnd) / (recoverStart - windEnd);
+        const thrust = Math.pow(Math.sin(k * Math.PI), isSpear ? 0.82 : 0.85);
+        const r = baseR + (reachR - baseR) * thrust;
+        return { x: shR.x + dx * r, y: shR.y + dy * r };
+      }
+      const k = smooth((p - recoverStart) / (1 - recoverStart));
+      let diffA = curAim - dirA;
+      while (diffA > Math.PI) diffA -= Math.PI * 2;
+      while (diffA < -Math.PI) diffA += Math.PI * 2;
+      const ang = dirA + diffA * k;
+      const r = lerp(baseR, restR, k);
       return { x: shR.x + Math.cos(ang) * r, y: shR.y + Math.sin(ang) * r };
+    }
+    if (!isThrust) {
+      // Arme physique : la main suit l'angle réel de l'arme, avec une légère extension pendant le swing.
+      const swingN = clamp(Math.abs(this.weaponAngVel) / 10, 0, 1);
+      const r = restR + (4 + 5 * swingN) * Math.min(1, w.weight * 0.7 + 0.35);
+      return { x: shR.x + Math.cos(this.weaponAngle) * r, y: shR.y + Math.sin(this.weaponAngle) * r };
     }
     // Repos : la main suit la visée
     let dx = aim.x - shR.x, dy = aim.y - shR.y;
@@ -693,29 +857,33 @@ export class Player {
     const w = this.currentWeapon();
     const { pts, radius } = this.weaponSamples();
     const dmgBase = this.weaponDamage();
-    // Vitesse de pointe de l'arme : plus la lame fend l'air vite, plus l'impact est violent.
+    const isThrust = w.kind === 'fist' || w.kind === 'spear';
+    // Vitesse réelle de l'arme : c'est l'élan physique qui fait les dégâts et le recul.
     const tipSpeed = Math.hypot(this.tipVel.x, this.tipVel.y);
     const handSpeed = Math.hypot(this.handVel.x, this.handVel.y);
-    const speedN = clamp((tipSpeed * 0.72 + handSpeed * 0.28) / 2300, 0, 0.42);
-    const momentum = 0.8 + w.weight * 0.25;
-    const impactKb = w.kb * (1 + speedN * (0.45 + w.weight * 0.22));
+    const impactSpeed = tipSpeed * 0.72 + handSpeed * 0.28;
+    const speedN = clamp(impactSpeed / (isThrust ? 1500 : 1900), 0, 1);
+    const speedFactor = 0.58 + Math.pow(speedN, 1.3) * 0.95;
+    const weightFactor = (0.92 + w.weight * 0.14) * (isThrust ? 0.95 : 1);
+    const impactKb = w.kb * (0.58 + speedN * (0.62 + w.weight * 0.34)) * (isThrust ? 0.9 : 1);
     let hitAny = false;
     for (const e of game.enemies) {
       if (e.dead || this.hitSet.has(e.uid)) continue;
-      if (Math.abs(e.x - this.x) > 260) continue;
-      let hit = false;
+      if (Math.abs(e.x - this.x) > 280) continue;
+      let hitPt = null;
       for (const pt of pts) {
         // Hitbox corporelle : le coup touche n'importe quelle partie du corps ragdoll.
-        if (e.rig ? rigBodyHit(e.rig, pt.x, pt.y, radius) : Math.hypot(pt.x - e.x, pt.y - e.hitY) < radius + e.hitR) { hit = true; break; }
+        if (e.rig ? rigBodyHit(e.rig, pt.x, pt.y, radius) : Math.hypot(pt.x - e.x, pt.y - e.hitY) < radius + e.hitR) { hitPt = pt; break; }
       }
-      if (!hit) continue;
+      if (!hitPt) continue;
       this.hitSet.add(e.uid);
-      let dmg = dmgBase * (1 + speedN * momentum);
+      const dmg = dmgBase * speedFactor * weightFactor;
       const dirX = Math.sign(e.x - this.x) || this.facing;
-      const hitPos = { x: e.x - dirX * e.hitR * 0.5, y: e.hitY };
+      const hitPos = { x: hitPt.x, y: hitPt.y };
       game.damageEnemy(e, dmg, dirX, w, hitPos, impactKb);
-      // Réaction du porteur (troisième loi) : les armes lourdes repoussent légèrement le corps.
-      this.vx -= dirX * (8 + w.weight * 16) * (0.35 + speedN);
+      // Réaction du porteur (troisième loi) : l'impact freine l'arme et repousse le corps.
+      this.vx -= dirX * (8 + w.weight * 16) * (0.3 + speedN * 0.8);
+      if (!isThrust) this.weaponAngVel *= 0.78 - Math.min(0.18, w.weight * 0.08);
       // Effets des armes
       if (w.slow) e.applySlow(w.slow);
       if (w.burn) e.applyBurn(w.burn + this.level * 0.3, 3.5);
@@ -736,8 +904,8 @@ export class Player {
     if (hitAny) {
       this.comboCount++;
       this.comboT = 2.6;
-      game.hitstop = Math.max(game.hitstop, 0.028 + Math.min(0.07, w.weight * 0.022 + speedN * 0.045));
-      game.shake(2.5 + w.weight * 2.2 + speedN * 4);
+      game.hitstop = Math.max(game.hitstop, 0.03 + Math.min(0.085, w.weight * 0.025 + speedN * 0.055));
+      game.shake(2.5 + w.weight * 2.4 + speedN * 5);
       game.audio.play(w.weight > 1.2 ? 'heavy' : 'hit');
       game.stats.hits = (game.stats.hits || 0) + 1;
     }
@@ -762,7 +930,9 @@ export class Player {
     this.vx = 0; this.vy = 0; this.onGround = true;
     this.attackT = -1; this.dashT = 0; this.dashVec.x = this.facing; this.dashVec.y = 0;
     this.swingSide = 1; this.tipVel.x = 0; this.tipVel.y = 0; this.swingSpeed = 0;
-    this.stunT = 0;
+    this.swingActive = 0; this.weaponAngVel = 0; this.attackKind = null; this.weaponAngleReady = false;
+    this.stunT = 0; this.downT = 0; this.getupT = 0; this.balance = this.maxBalance; this.balanceDelay = 0;
+    this.prevAttackHeld = false;
     this.dead = false; this._deadStep = false;
     this.invuln = 1.6; this.hp = this.maxHp; this.stamina = PLAYER_BASE.stamina;
     this.initRagdoll();
