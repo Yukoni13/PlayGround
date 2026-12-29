@@ -120,6 +120,8 @@ export class Player {
     this.attackT = -1;
     this.dashT = 0;
     this.comboCount = 0;
+    // Le ragdoll encaisse le coup : tout le corps est projeté avant de se rétablir.
+    this.kickRagdoll(dirX, 15, 0.4);
     game.onPlayerHurt(amount, cause);
     if (this.hp <= 0) {
       this.hp = 0;
@@ -330,7 +332,7 @@ export class Player {
     const base = PLAYER_BASE;
     const speedN = clamp(Math.abs(this.vx) / base.speed, 0, 1.5);
     const grounded = this.onGround;
-    const limp = this.stunT > 0;
+    const limp = this.stunT > 0 || this.dead;
     const dashing = this.dashT > 0;
     const attacking = this.attackT >= 0;
     const w = this.currentWeapon();
@@ -474,6 +476,20 @@ export class Player {
 
     // Écharpe physique
     this.simulateScarf(dt);
+  }
+
+  // Impulsion physique sur tous les points du ragdoll (dégâts, chute, onde de choc).
+  kickRagdoll(dirX, force = 12, up = 0.4) {
+    for (const p of this.parts) {
+      p.x += dirX * force;
+      p.y -= force * up;
+    }
+  }
+
+  // Ragdoll mou pendant l'écran de mort : le corps s'effondre et glisse au sol.
+  updateDead(dt, game) {
+    if (!this._deadStep) { this._deadStep = true; this.kickRagdoll(-this.facing * 0.6, 18, 0.75); }
+    this.simulateRagdoll(dt, game);
   }
 
   computeArmTarget(shR, w) {
@@ -626,6 +642,7 @@ export class Player {
     this.x = x; this.y = y;
     this.vx = 0; this.vy = 0; this.onGround = true;
     this.attackT = -1; this.dashT = 0; this.stunT = 0;
+    this.dead = false; this._deadStep = false;
     this.invuln = 1.6; this.hp = this.maxHp; this.stamina = PLAYER_BASE.stamina;
     this.initRagdoll();
   }

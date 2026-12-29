@@ -13,6 +13,7 @@ import {
   drawFloatingTexts, drawPrompt,
 } from './render-actors.js';
 import { drawEnemy, drawTelegraphs } from './render-enemies.js';
+import { drawRagdollNPC } from './render-creatures.js';
 import { drawGod } from './god.js';
 
 export class Renderer {
@@ -105,9 +106,12 @@ export class Renderer {
         drawPedestal(ctx, px, gy, taken ? 'taken' : done ? 'ready' : 'locked', a.weapon, time);
       }
     }
-    for (const n of NPCS) {
-      if (n.x < view.x0 - 100 || n.x > view.x1 + 100) continue;
-      drawNPC(ctx, n, n.x, groundY(n.x), time, game.nearInteract && game.nearInteract.id === n.id);
+    const npcList = (game.npcs && game.npcs.length) ? game.npcs : NPCS;
+    for (const n of npcList) {
+      if (n.x < view.x0 - 140 || n.x > view.x1 + 140) continue;
+      const near = !!(game.nearInteract && game.nearInteract.id === n.id);
+      if (n.rig) drawRagdollNPC(ctx, n, time, near);
+      else drawNPC(ctx, n, n.x, groundY(n.x), time, near);
     }
     // Objets au sol
     for (const pk of game.pickups) {
@@ -128,6 +132,13 @@ export class Renderer {
     for (const e of game.enemies) {
       if (e.dead || e.x < view.x0 - 240 || e.x > view.x1 + 240) continue;
       drawEnemy(ctx, e, time);
+    }
+    // Cadavres ragdoll (corps inertes simulés quelques secondes)
+    if (game.corpses) {
+      for (const c of game.corpses) {
+        if (c.x < view.x0 - 260 || c.x > view.x1 + 260) continue;
+        drawEnemy(ctx, c, time, true);
+      }
     }
 
     // Traînée d'arme puis joueur

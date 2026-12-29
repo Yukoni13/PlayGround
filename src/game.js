@@ -13,6 +13,7 @@ import { Input } from './input.js';
 import { Player } from './player.js';
 import { Enemy, Projectile, Pickup } from './entities.js';
 import { Renderer } from './renderer.js';
+import { NpcActor } from './npc.js';
 
 const SAVE_KEY = 'physicia_save_v1';
 const SOUND_KEY = 'physicia_sound_v1';
@@ -87,6 +88,7 @@ export class Game {
     this.godMode = false;
     this.pendingGodReturn = null;
     this.enemies = []; this.projectiles = []; this.pickups = [];
+    this.corpses = [];
     this.particles = []; this.floaters = []; this.afterimages = [];
     this.activeBoss = null; this.activeArena = null;
     this.endingCountdown = -1; this.endingSeen = false;
@@ -98,6 +100,8 @@ export class Game {
     this.bossIntroAt = -99; this.comboShow = 0; this.lastCombo = 0;
     this.player = new Player(this, startX);
     this.godBattle = new GodBattle(this);
+    // Chaque PNJ possède son propre corps ragdoll simulé (anciens et forgerons).
+    this.npcs = NPCS.map(n => new NpcActor(n));
     for (const s of this.slots) { s.enemy = null; s.respawnAt = 0; }
   }
 
@@ -312,6 +316,18 @@ export class Game {
       const e = this.enemies[i];
       if (!e.dead) e.update(dt, this);
     }
+    // Physique des PNJ (ragdolls)
+    for (let i = 0; i < this.npcs.length; i++) {
+      const a = this.npcs[i];
+      if (Math.abs(a.x - p.x) < 1800) a.update(dt, this);
+    }
+    // Cadavres ragdoll : les corps abandonnés aux membres liés retombent et glissent au sol.
+    for (let i = 0; i < this.corpses.length; i++) {
+      const c = this.corpses[i];
+      if (Math.abs(c.x - p.x) < 2200) c.updateCorpse(dt);
+      else c.deathT = Math.max(c.deathT, c.corpseDur - 0.2);
+    }
+    this.corpses = this.corpses.filter(c => c.deathT < c.corpseDur);
     for (let i = 0; i < this.projectiles.length; i++) {
       const pr = this.projectiles[i];
       if (!pr.dead) pr.update(dt, this);
@@ -350,6 +366,9 @@ export class Game {
   updateDying(dt) {
     this.deathT += dt;
     this.updateAmbient(dt);
+    this.player.updateDead(dt, this);
+    for (const c of this.corpses) c.updateCorpse(dt);
+    this.corpses = this.corpses.filter(c => c.deathT < c.corpseDur);
     this.updateCamera(dt);
     if (this.deathT >= 1.4) {
       this.resetActiveBoss();
@@ -648,6 +667,7 @@ export class Game {
     }
     // Les boss vaincus sont retirés de la liste pour réapparaître dans leurs arènes.
     this.enemies = this.enemies.filter(e => !(e.boss && ARENAS.some(a => a.id === (e.arena && e.arena.id))));
+    this.corpses = this.corpses.filter(c => !(c.boss && ARENAS.some(a => a.id === (c.arena && c.arena.id))));
     this.activeBoss = null; this.activeArena = null;
     this.gateAnnounced = false;
     this.godEncounterSeen = false;
@@ -675,6 +695,8 @@ export class Game {
     this.audio.play('victory');
     this.shake(24);
     this.emitShock(this.godBattle.x, this.godBattle.y, 320, '#fff0b8');
+    // Le corps ragdoll de GOD s'effondre, foudroyé au cœur.
+    this.godBattle.collapse(Math.sign(this.godBattle.x - p.x) || 1);
     this.burst(this.godBattle.x, this.godBattle.y - 110, '#ffe07a', 64, 380, 1.2);
     this.burst(this.godBattle.x, this.godBattle.y - 110, '#ff7a9a', 40, 300, 1.0);
     this.burst(this.godBattle.x, this.godBattle.y - 110, '#ffffff', 30, 240, 0.9);
@@ -1257,7 +1279,15 @@ export class Game {
   killEnemy(e) {
     if (!e || e.dead) return;
     e.dead = true;
+    // Le corps ragdoll s'effondre et reste quelques instants au sol.
     const p = this.player, def = e.def;
+    if (e.rig) {
+      e.goLimp(e.lastHitDir || (e.x < p.x ? 1 : -1));
+      e.deathT = 0;
+      e.corpseDur = e.boss ? 4.6 : 2.4;
+      this.corpses.push(e);
+      if (this.corpses.length > 26) this.corpses.shift();
+    }
     p.stats.kills = (p.stats.kills || 0) + 1;
     const col = def.color || def.accent || '#ffffff';
 
