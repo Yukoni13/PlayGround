@@ -1,9 +1,10 @@
 // Joueur : corps ragdoll (PBD) avec bras contrôlé à la souris
 import {
-  PLAYER_BASE, WEAPONS, GRAVITY, WORLD_WIDTH, REALM_X0, REALM_X1,
+  PLAYER_BASE, WEAPONS, GRAVITY, boundsAt,
   levelHpBonus, levelDamageBonus, ORIGINAL_IDS,
 } from './config.js';
 import { clamp, lerp, smooth, groundY, regionIndexAt } from './world.js';
+import { segDist, rigBodyHit } from './ragdoll.js';
 
 export const PELVIS = 0, CHEST = 1, HEAD = 2, ELBOW_R = 3, HAND_R = 4, ELBOW_L = 5, HAND_L = 6, KNEE_L = 7, FOOT_L = 8, KNEE_R = 9, FOOT_R = 10;
 
@@ -205,7 +206,7 @@ export class Player {
         this.attackCd = 0.045;
       }
     }
-    const wantAttack = input && (input.attackHeld || input.touch.attack);
+    const wantAttack = input && input.attackHeld;
     if (wantAttack && this.attackT < 0 && this.attackCd <= 0 && this.stunT <= 0 && this.dashT <= 0 && this.stamina >= 3) {
       this.startAttack(game);
     }
@@ -242,18 +243,16 @@ export class Player {
       game.burst(this.x, this.y - 4, '#ffffff', 6, 80, 0.3);
     }
     // Saut variable (relâcher plus tôt = saut plus court)
-    if (input && !this.onGround && this.vy < -250 && !(input.down(['Space', 'KeyW', 'ArrowUp']) || input.touch.jumpRaw)) {
+    if (input && !this.onGround && this.vy < -250 && !(input.down(['Space', 'KeyW', 'ArrowUp']) || input.touch.jumpHeld)) {
       this.vy += GRAVITY * 1.25 * dt;
     }
 
     // Intégration du root
     this.x += this.vx * dt;
-    const inRealm = this.x >= REALM_X0;
-    const minX = inRealm ? REALM_X0 + 36 : 46;
-    const maxX = inRealm ? REALM_X1 - 36 : WORLD_WIDTH - 46;
-    if (this.x < minX) { this.x = minX; if (this.vx < 0) this.vx = 0; }
-    if (this.x > maxX) {
-      this.x = maxX;
+    const bounds = boundsAt(this.x);
+    if (this.x < bounds.minX) { this.x = bounds.minX; if (this.vx < 0) this.vx = 0; }
+    if (this.x > bounds.maxX) {
+      this.x = bounds.maxX;
       if (this.vx > 0) this.vx = 0;
     }
 
@@ -600,7 +599,8 @@ export class Player {
       if (Math.abs(e.x - this.x) > 260) continue;
       let hit = false;
       for (const pt of pts) {
-        if (Math.hypot(pt.x - e.x, pt.y - e.hitY) < radius + e.hitR) { hit = true; break; }
+        // Hitbox corporelle : le coup touche n'importe quelle partie du corps ragdoll.
+        if (e.rig ? rigBodyHit(e.rig, pt.x, pt.y, radius) : Math.hypot(pt.x - e.x, pt.y - e.hitY) < radius + e.hitR) { hit = true; break; }
       }
       if (!hit) continue;
       this.hitSet.add(e.uid);
@@ -636,6 +636,20 @@ export class Player {
       game.audio.play(w.weight > 1.2 ? 'heavy' : 'hit');
       game.stats.hits = (game.stats.hits || 0) + 1;
     }
+  }
+
+  // Hitbox corporelle du joueur : segments du ragdoll (torse, tête, membres).
+  bodyHit(x, y, extra = 0) {
+    const P = this.parts;
+    const head = P[HEAD];
+    if (Math.hypot(x - head.x, y - head.y) <= 9.5 + extra) return true;
+    for (let i = 0; i < this.constraints.length; i++) {
+      const [ia, ib] = this.constraints[i];
+      const A = P[ia], B = P[ib];
+      const r = i === 0 ? 10.5 : i === 1 ? 7 : 5.5;
+      if (segDist(A.x, A.y, B.x, B.y, x, y) <= r + extra) return true;
+    }
+    return false;
   }
 
   reviveAt(x, y) {

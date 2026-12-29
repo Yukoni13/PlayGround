@@ -1,10 +1,11 @@
 // Rendu du décor : sol, lave, végétation et structures procédurales
 import {
   REGIONS, PORTAL_X, ORIGINAL_COLORS, WORLD_WIDTH, REALM_X0, REALM_X1, REALM_EXIT_X, WEAPONS,
+  DUNGEONS, dungeonAt,
 } from './config.js';
 import {
   clamp, lerp, hash, hash2, groundY, getProps, LAVA_POOLS, VILLAGES, ARENAS, SHRINES, CHESTS, NPCS,
-  regionIndexAt, lavaAt,
+  PORTALS, regionIndexAt, lavaAt,
 } from './world.js';
 import { TAU, css, rgba, circle, ellipse, poly, rr, glow, noGlow, capsule, star } from './render-common.js';
 
@@ -700,10 +701,85 @@ export function drawStructuresBack(ctx, view, time, game) {
   if (PORTAL_X + 900 > view.x0 && PORTAL_X - 900 < view.x1) {
     drawPortal(ctx, PORTAL_X, game.gateOpen(), game, time);
   }
+  // Portails des donjons régionaux
+  for (const pt of PORTALS) {
+    if (pt.x + 260 < view.x0 || pt.x - 260 > view.x1) continue;
+    drawDungeonPortal(ctx, pt.x, pt.dungeon.accent, pt.name, time, false);
+  }
   // Demeure de GOD : colonnade, arches et portail de retour
   if (view.x1 > REALM_X0 - 400 && view.x0 < REALM_X1 + 400) {
     drawRealmDecor(ctx, view, time, game);
   }
+  // Donjons : portail de sortie vers PHYSICIA
+  if (view.x1 > DUNGEONS[0].x0 - 100) {
+    for (const d of DUNGEONS) {
+      if (d.x1 < view.x0 || d.x0 > view.x1) continue;
+      const idx = 6 + DUNGEONS.indexOf(d);
+      drawDungeonPortal(ctx, d.exitX, REGIONS[idx].accent, 'SORTIE', time, true);
+    }
+  }
+}
+
+// Passerelle de pierre ouvrant sur un donjon (ou sortie de donjon)
+function drawDungeonPortal(ctx, gx, accent, label, time, exit = false) {
+  const gy = groundY(gx);
+  ctx.save();
+  ctx.translate(gx, gy);
+  // halo coloré
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  const hg = ctx.createRadialGradient(0, -120, 10, 0, -120, 190);
+  hg.addColorStop(0, rgba(accent, 0.34)); hg.addColorStop(1, rgba(accent, 0));
+  ctx.fillStyle = hg; ctx.fillRect(-210, -330, 420, 360);
+  ctx.restore();
+  // marches
+  ctx.fillStyle = '#3b3348'; rr(ctx, -74, -10, 148, 12, 3); ctx.fill();
+  ctx.fillStyle = '#6d6280'; rr(ctx, -62, -19, 124, 11, 3); ctx.fill();
+  // piliers de pierre
+  const pg = ctx.createLinearGradient(-56, 0, 56, 0);
+  pg.addColorStop(0, '#2d2738'); pg.addColorStop(0.5, '#736a86'); pg.addColorStop(1, '#241f30');
+  for (const sx of [-1, 1]) {
+    ctx.fillStyle = pg; rr(ctx, sx * 46 - 13, -176, 26, 160, 4); ctx.fill();
+    ctx.fillStyle = accent; rr(ctx, sx * 46 - 17, -188, 34, 12, 3); ctx.fill();
+    ctx.globalAlpha = 0.65; rr(ctx, sx * 46 - 16, -28, 32, 12, 3); ctx.fill(); ctx.globalAlpha = 1;
+    // rune lumineuse
+    const pulse = 0.55 + 0.45 * Math.sin(time * 2.2 + sx + gx * 0.01);
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    ctx.fillStyle = rgba(accent, 0.45 + 0.4 * pulse);
+    star(ctx, sx * 46, -110, 8, 4, 0.35, time * 0.5); ctx.fill();
+    ctx.restore();
+  }
+  // arche
+  ctx.strokeStyle = pg; ctx.lineWidth = 18; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.ellipse(0, -176, 46, 34, 0, Math.PI, 0); ctx.stroke();
+  // vortex du portail
+  const vg = ctx.createLinearGradient(0, -170, 0, -16);
+  vg.addColorStop(0, rgba(accent, 0.85)); vg.addColorStop(0.55, 'rgba(30,22,48,0.92)'); vg.addColorStop(1, 'rgba(10,8,18,0.96)');
+  ctx.fillStyle = vg;
+  ctx.beginPath();
+  ctx.moveTo(-34, -16); ctx.lineTo(-34, -168);
+  ctx.quadraticCurveTo(0, -208, 34, -168);
+  ctx.lineTo(34, -16); ctx.closePath(); ctx.fill();
+  // spirale animée
+  ctx.save(); ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = rgba(accent, 0.5); ctx.lineWidth = 2.2;
+  for (let k = 0; k < 3; k++) {
+    const t = (time * 0.55 + k / 3) % 1;
+    ctx.globalAlpha = (1 - t) * 0.8;
+    ctx.beginPath();
+    ctx.ellipse(0, -92, 8 + t * 24, 16 + t * 62, 0, 0, TAU);
+    ctx.stroke();
+  }
+  ctx.restore();
+  // écriteau
+  ctx.fillStyle = '#1a1424'; rr(ctx, -66, -226, 132, 24, 6); ctx.fill();
+  ctx.strokeStyle = rgba(accent, 0.65); ctx.lineWidth = 1.5; rr(ctx, -66, -226, 132, 24, 6); ctx.stroke();
+  ctx.fillStyle = '#fff1cf'; ctx.font = 'bold 10.5px Georgia, serif'; ctx.textAlign = 'center';
+  ctx.fillText(label.length > 21 ? label.slice(0, 20) + '…' : label, 0, -210);
+  if (exit) {
+    ctx.fillStyle = rgba(accent, 0.85); ctx.font = 'bold 9px system-ui, sans-serif';
+    ctx.fillText('PORTAIL DE SORTIE', 0, -238);
+  }
+  ctx.restore();
 }
 
 function drawRealmDecor(ctx, view, time, game) {
@@ -1134,6 +1210,16 @@ export function drawWorldMapStatic(canvas) {
     const px = mapX(a.x), py = mapY(groundY(a.x));
     ctx.strokeStyle = 'rgba(255,255,255,0.75)'; ctx.lineWidth = 1.5;
     ctx.beginPath(); ctx.ellipse(px, py, 12, 5, 0, 0, TAU); ctx.stroke();
+  }
+  // portails de donjons
+  for (const pt of PORTALS) {
+    const px = mapX(pt.x), py = mapY(groundY(pt.x));
+    ctx.save();
+    ctx.fillStyle = '#241a34'; ctx.strokeStyle = pt.dungeon.accent; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.moveTo(px, py - 12); ctx.lineTo(px + 6, py - 4); ctx.lineTo(px, py + 3); ctx.lineTo(px - 6, py - 4); ctx.closePath();
+    ctx.fill(); ctx.stroke();
+    ctx.fillStyle = pt.dungeon.accent; ctx.beginPath(); ctx.arc(px, py - 4, 2, 0, TAU); ctx.fill();
+    ctx.restore();
   }
   // portail céleste (sommet du Mont Émeraude)
   {

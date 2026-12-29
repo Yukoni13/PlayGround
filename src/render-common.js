@@ -21,13 +21,15 @@ const PAL_KEYS = ['skyTop', 'skyMid', 'skyBot', 'far', 'mid', 'near', 'ground', 
 const REG_RGB = REGIONS.map((r, i) => {
   const o = {};
   for (const k of PAL_KEYS) o[k] = hexRgb(r[k]);
-  o.sun = hexRgb(SUN_COL[i]);
+  o.sun = hexRgb(SUN_COL[i] || r.accent);
   return o;
 });
 
 export function weightsAt(x) {
-  x = clamp(x, 0, REALM_X1 - 1);
+  x = clamp(x, 0, REGIONS[REGIONS.length - 1].x1 - 1);
   const r = regionIndexAt(x), R = REGIONS[r];
+  // Les donjons ont leur propre palette souterraine, sans fondu avec l'extérieur.
+  if (R.dungeon || r === 5) return [[r, 1]];
   if (r > 0 && x - R.x0 < 380) { const t = smooth((x - R.x0) / 380); return [[r - 1, 1 - t], [r, t]]; }
   if (r < 5 && R.x1 - x < 380) { const t = smooth((R.x1 - x) / 380); return [[r + 1, 1 - t], [r, t]]; }
   return [[r, 1]];
@@ -283,6 +285,7 @@ export function drawParallax(ctx, w, h, pal, cam, time) {
       if (reg === 3) n = Math.pow(n, 1.45) * 1.32; // montagnes : pics déchiquetés
       if (reg === 4) n = Math.pow(n, 0.08 + 0.92 * (1 - (L.par - 0.1) * 0.8)) * 0.62 + Math.abs(Math.sin(rx * 0.006 + L.seed)) * 0.22; // volcan : aiguilles sombres
       if (reg === 5) n = n * 0.45 + 0.3; // demeure de GOD : plateaux célestes
+      if (reg >= 6) n = n * 0.62 + 0.12; // donjons : voûtes rocheuses basses
       const y = baseY - n * L.amp * zoom;
       topPts.push([px, y]);
       ctx.lineTo(px, y);
@@ -315,8 +318,10 @@ export function drawParallax(ctx, w, h, pal, cam, time) {
 // ─────────────────────────── Météo ambiante ───────────────────────────
 export function drawWeather(ctx, w, h, pal, cam, time) {
   const wrap = (v, span) => ((v % span) + span) % span;
-  for (const [r, wgt] of pal.weights) {
+  for (const [ridx, wgt] of pal.weights) {
     if (wgt < 0.03) continue;
+    // Les donjons reprennent l'ambiance météo de leur région d'origine.
+    const r = ridx >= 6 ? REGIONS[ridx].music : ridx;
     ctx.save();
     ctx.globalAlpha = wgt;
     const sp = cam.x * 0.35;

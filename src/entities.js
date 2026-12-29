@@ -1,7 +1,7 @@
 // Monstres, boss, projectiles et objets ramassables
-import { MONSTERS, BOSSES, REGION_MONSTERS, GRAVITY } from './config.js';
+import { MONSTERS, BOSSES, REGION_MONSTERS, GRAVITY, boundsAt } from './config.js';
 import { clamp, lerp, groundY, regionIndexAt } from './world.js';
-import { Ragdoll, rigTypeFor, solveJoint, R } from './ragdoll.js';
+import { Ragdoll, rigTypeFor, solveJoint, R, rigBodyHit } from './ragdoll.js';
 
 const PROJ_SPEED = { seed: 330, ice: 390, fire: 360, rock: 400, light: 380, wind: 370 };
 
@@ -59,6 +59,10 @@ export class Enemy {
     this.corpseDur = this.boss ? 3.6 : 2.3;
   }
   syncHit() { this.hitY = this.y - this.h * 0.55; }
+  // Hitbox corporelle : le corps ragdoll simulé (et non un simple cercle).
+  bodyHit(x, y, extra = 0) {
+    return this.rig ? rigBodyHit(this.rig, x, y, extra) : Math.hypot(x - this.x, y - this.hitY) < this.hitR + extra;
+  }
 
   applySlow(sec) { this.slowT = Math.max(this.slowT, sec * (this.boss ? 0.35 : 1)); }
   applyBurn(dps, sec) { this.burnDps = Math.max(this.burnDps, dps * (this.boss ? 0.5 : 1)); this.burnT = Math.max(this.burnT, sec); }
@@ -611,12 +615,13 @@ export class Enemy {
     } else {
       this.y = groundY(this.x);
     }
-    this.x = clamp(this.x, 50, 63950);
+    const b = boundsAt(this.x);
+    this.x = clamp(this.x, b.minX + 14, b.maxX - 14);
   }
 
   constrainMeleeArena(game) {
-    const r = this.boss ? null : null;
-    let minX = 60, maxX = 63940;
+    const b = boundsAt(this.x);
+    let minX = b.minX + 14, maxX = b.maxX - 14;
     const ar = game.arenaAtX && game.arenaAtX(this.x);
     if (ar) { minX = ar.x - ar.hw + 70; maxX = ar.x + ar.hw - 70; }
     this.x = clamp(this.x, minX, maxX);
@@ -864,9 +869,8 @@ export class Projectile {
     this.x += this.vx * dt; this.y += this.vy * dt;
     if (this.x < 30 || this.x > 63980) { this.dead = true; return; }
     const p = game.player;
-    // collision joueur
-    const py = p.y - 55;
-    if (!p.dead && Math.hypot(p.x - this.x, py - this.y) < this.r + 22) {
+    // collision joueur : hitbox corporelle (segments du ragdoll)
+    if (!p.dead && p.bodyHit(this.x, this.y, this.r)) {
       if (p.takeDamage(this.dmg, Math.sign(this.vx) || 1, game, 'projectile')) {
         this.burstPoof(game);
         this.dead = true;

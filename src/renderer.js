@@ -1,10 +1,10 @@
 // Assemblage du rendu : caméra, calques du monde, HUD dessiné sur toile, mini-carte et carte
 import {
   WEAPONS, ORIGINAL_IDS, WORLD_WIDTH, REALM_X0, REALM_X1, REALM_EXIT_X, GOD_X, GOD_ARENA,
-  GOD_FORMS, PORTAL_X, ORIGINAL_COLORS, REGIONS,
+  GOD_FORMS, PORTAL_X, ORIGINAL_COLORS, REGIONS, DUNGEONS, dungeonAt,
 } from './config.js';
 import {
-  clamp, lerp, hash, groundY, SHRINES, CHESTS, NPCS, VILLAGES, ARENAS, LAVA_POOLS, regionIndexAt,
+  clamp, lerp, hash, groundY, SHRINES, CHESTS, NPCS, VILLAGES, ARENAS, LAVA_POOLS, PORTALS, regionIndexAt,
 } from './world.js';
 import { paletteAt, drawSky, drawParallax, drawWeather, TAU, css, rgba, circle, ellipse, poly, rr } from './render-common.js';
 import { drawGround, drawLava, drawPropsRange, drawStructuresBack, drawArenaSeals, drawWorldMapStatic } from './render-world.js';
@@ -39,6 +39,65 @@ export class Renderer {
     this.canvas.style.height = ch + 'px';
   }
 
+  // Voûte rocheuse et obscurité de donjon : donne aux salles souterraines
+  // une vraie profondeur de caverne plutôt qu'un ciel ouvert.
+  drawDungeonCavern(ctx, w, h, R, time) {
+    const accent = R.accent;
+    ctx.save();
+    // assombrissement général
+    const shade = ctx.createLinearGradient(0, 0, 0, h);
+    shade.addColorStop(0, 'rgba(3,2,7,0.92)');
+    shade.addColorStop(0.22, 'rgba(4,3,9,0.52)');
+    shade.addColorStop(0.55, 'rgba(5,4,12,0.14)');
+    shade.addColorStop(0.86, 'rgba(4,3,9,0.34)');
+    shade.addColorStop(1, 'rgba(2,1,5,0.72)');
+    ctx.fillStyle = shade;
+    ctx.fillRect(0, 0, w, h);
+    // plafond rocheux dentelé (stalactites)
+    const roofH = Math.max(56, h * 0.13);
+    ctx.fillStyle = 'rgba(7,5,12,0.96)';
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.lineTo(w, 0);
+    ctx.lineTo(w, roofH * 0.55);
+    const teeth = Math.ceil(w / 58) + 2;
+    for (let i = teeth; i >= 0; i--) {
+      const x = (i / teeth) * w;
+      const spike = roofH * (0.45 + hash(i * 3.7 + 1.2) * 1.15);
+      const midX = x - 29;
+      ctx.lineTo(x, roofH * 0.55);
+      ctx.lineTo(midX + 12, roofH * 0.7);
+      ctx.lineTo(midX, roofH * 0.55 + spike);
+      ctx.lineTo(midX - 12, roofH * 0.7);
+    }
+    ctx.lineTo(0, roofH * 0.55);
+    ctx.closePath();
+    ctx.fill();
+    // reflets colorés sur la roche + lanternes suspendues
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 5; i++) {
+      const lx = ((i + 0.5) / 5) * w + Math.sin(time * 0.4 + i * 1.7) * 10;
+      const ly = roofH * 0.62 + Math.sin(time * 1.6 + i * 2.1) * 5;
+      const flick = 0.6 + 0.4 * Math.sin(time * 3.1 + i * 1.9);
+      const gl = ctx.createRadialGradient(lx, ly, 2, lx, ly, 95);
+      gl.addColorStop(0, rgba(accent, 0.5 * flick));
+      gl.addColorStop(0.35, rgba(accent, 0.16 * flick));
+      gl.addColorStop(1, rgba(accent, 0));
+      ctx.fillStyle = gl;
+      ctx.beginPath(); ctx.arc(lx, ly, 95, 0, TAU); ctx.fill();
+      ctx.fillStyle = rgba(accent, 0.95);
+      ctx.beginPath(); ctx.arc(lx, ly, 3.5 + Math.sin(time * 5 + i) * 0.8, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+    // poussière/vignettage latéral
+    ctx.save();
+    const vg = ctx.createLinearGradient(0, 0, w, 0);
+    vg.addColorStop(0, 'rgba(2,1,5,0.55)'); vg.addColorStop(0.12, 'rgba(2,1,5,0)');
+    vg.addColorStop(0.88, 'rgba(2,1,5,0)'); vg.addColorStop(1, 'rgba(2,1,5,0.55)');
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, w, h);
+    ctx.restore();
+  }
+
   zoomFor(w, h) {
     // Vue ~1120 px de large sur desktop, jamais trop étroite
     return clamp(Math.min(h / 720, w / 1120), 0.62, 1.9);
@@ -57,6 +116,8 @@ export class Renderer {
     drawSky(ctx, w, h, pal, cam, time);
     drawParallax(ctx, w, h, pal, cam, time);
     drawWeather(ctx, w, h, pal, cam, time);
+    const curReg = regionIndexAt(cam.x);
+    if (curReg >= 6) this.drawDungeonCavern(ctx, w, h, REGIONS[curReg], time);
 
     // Secousse d'écran
     let shx = 0, shy = 0;
@@ -241,16 +302,31 @@ export class Renderer {
     const sx = this.w / 2 + (p.x - game.camera.x) * z;
     const sy = this.h * 0.6 + ((p.y - 58) - game.camera.y) * z;
     ctx.save();
-    ctx.strokeStyle = 'rgba(255,224,150,0.25)'; ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(sx, sy, 46, 0, TAU); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255,224,150,0.22)'; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(sx, sy, 40, 0, TAU); ctx.stroke();
+    // Zone tactile du joystick droit : repère discret quand le joueur ne vise pas
+    if (!s || !s.active) {
+      const hx = this.w * 0.80, hy = this.h * 0.55;
+      ctx.setLineDash([5, 6]);
+      ctx.strokeStyle = 'rgba(255,232,170,0.28)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(hx, hy, 34, 0, TAU); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(255,244,214,0.55)';
+      ctx.font = '700 10px system-ui, sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText('VISER · FRAPPER', hx, hy + 54);
+    }
     if (s && s.active) {
-      const len = Math.hypot(s.x, s.y) || 1;
-      const k = Math.min(1, len / 48);
-      const ax = sx + (s.x / len) * 46 * k, ay = sy + (s.y / len) * 46 * k;
+      // Joystick virtuel sous le doigt + direction transmise au bras/à l'arme
+      const bx = s.ox, by = s.oy;
+      ctx.strokeStyle = 'rgba(255,224,150,0.45)'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(bx, by, 46, 0, TAU); ctx.stroke();
+      const kx = bx + s.x * 46, ky = by + s.y * 46;
       ctx.strokeStyle = 'rgba(255,232,170,0.85)'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ax, ay); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,240,200,0.95)';
-      ctx.beginPath(); ctx.arc(ax, ay, 7, 0, TAU); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + s.x * 40, sy + s.y * 40); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,232,170,0.9)';
+      ctx.beginPath(); ctx.arc(kx, ky, 16, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(80,45,10,0.9)';
+      ctx.beginPath(); ctx.arc(kx, ky, 6, 0, TAU); ctx.fill();
     }
     ctx.restore();
   }
@@ -279,8 +355,8 @@ export class Renderer {
     const x0 = p.x - span / 2, x1 = p.x + span / 2;
     const mx = (x) => ((x - x0) / span) * W;
     ctx.clearRect(0, 0, W, H);
-    // fond régions (5 régions + demeure de GOD)
-    for (let r = 0; r < 6; r++) {
+    // fond régions (5 régions, demeure de GOD et donjons)
+    for (let r = 0; r < REGIONS.length; r++) {
       const R = REGIONS[r];
       if (R.x1 < x0 || R.x0 > x1) continue;
       const g = ctx.createLinearGradient(0, 0, 0, H);
@@ -322,6 +398,20 @@ export class Renderer {
       const vx = mx(v.x), vy = yMap(v.y);
       ctx.fillStyle = '#ffe6b0';
       ctx.beginPath(); ctx.moveTo(vx - 4, vy); ctx.lineTo(vx - 4, vy - 4); ctx.lineTo(vx, vy - 8); ctx.lineTo(vx + 4, vy - 4); ctx.lineTo(vx + 4, vy); ctx.closePath(); ctx.fill();
+    }
+    // portails de donjons
+    for (const pt of PORTALS) {
+      if (pt.x < x0 - 30 || pt.x > x1 + 30) continue;
+      const ppx = mx(pt.x), ppy = yMap(groundY(pt.x));
+      ctx.strokeStyle = pt.dungeon.accent; ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(ppx, ppy - 11); ctx.lineTo(ppx + 5, ppy - 5); ctx.lineTo(ppx, ppy + 1); ctx.lineTo(ppx - 5, ppy - 5); ctx.closePath(); ctx.stroke();
+    }
+    // portail de sortie de donjon
+    const curDun = dungeonAt(p.x);
+    if (curDun) {
+      const ex = mx(curDun.exitX), ey = yMap(groundY(curDun.exitX));
+      ctx.fillStyle = '#8fe6ff';
+      ctx.fillRect(ex - 1.5, ey - 12, 3, 12);
     }
     // portail de GOD / demeure divine
     if (PORTAL_X > x0 && PORTAL_X < x1) {

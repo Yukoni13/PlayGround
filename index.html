@@ -108,10 +108,10 @@
       <div id="save-info" class="save-info"></div>
       <div class="nations-row six">
         <div class="nation-pill" style="--nc:#b6f07a"><i>1</i><b>Forêt d'Émeraude</b><small>Épée-Racine · Mont Émeraude</small></div>
-        <div class="nation-pill" style="--nc:#bfe9ff"><i>2</i><b>Toundra d'Argent</b><small>Faux de Givre</small></div>
-        <div class="nation-pill" style="--nc:#ffb347"><i>3</i><b>Désert d'Ocre</b><small>Cimeterre du Zénith</small></div>
-        <div class="nation-pill" style="--nc:#ffd9a0"><i>4</i><b>Monts Célestes</b><small>Hache de l'Orage</small></div>
-        <div class="nation-pill" style="--nc:#ff8a3d"><i>5</i><b>Terre de Braise</b><small>Marteau de Magma</small></div>
+        <div class="nation-pill" style="--nc:#bfe9ff"><i>2</i><b>Toundra d'Argent</b><small>Faux de Givre · Cime de Givre</small></div>
+        <div class="nation-pill" style="--nc:#ffb347"><i>3</i><b>Désert d'Ocre</b><small>Cimeterre du Zénith · Plateau du Zénith</small></div>
+        <div class="nation-pill" style="--nc:#ffd9a0"><i>4</i><b>Monts Célestes</b><small>Hache de l'Orage · Trône des Cimes</small></div>
+        <div class="nation-pill" style="--nc:#ff8a3d"><i>5</i><b>Terre de Braise</b><small>Marteau de Magma · Cratère</small></div>
         <div class="nation-pill" style="--nc:#ffe07a"><i>✦</i><b>Demeure de GOD</b><small>6 formes · 1 cœur</small></div>
       </div>
       <div class="controls-strip">
@@ -217,13 +217,17 @@
     <button class="tbtn t-dir" data-touch="right" type="button">▶</button>
   </div>
   <div class="touch-right">
-    <button class="tbtn t-small" data-touch="interact" type="button">E</button>
-    <button class="tbtn t-small" data-touch="potion" type="button">🧪</button>
-    <button class="tbtn t-mid" data-touch="dash" type="button">Ruée</button>
-    <button class="tbtn t-mid" data-touch="jump" type="button">Saut</button>
-    <button class="tbtn t-big" data-touch="attack" type="button">⚔</button>
+    <div class="touch-tools">
+      <button class="tbtn t-small" data-touch="interact" type="button" aria-label="Interagir">E</button>
+      <button class="tbtn t-small" data-touch="potion" type="button" aria-label="Boire une potion">🧪</button>
+      <button class="tbtn t-small" data-touch="weapon" type="button" aria-label="Changer d'arme">Arme</button>
+    </div>
+    <div class="touch-actions">
+      <button class="tbtn t-mid" data-touch="dash" type="button">Ruée</button>
+      <button class="tbtn t-big" data-touch="jump" type="button" aria-label="Sauter">Saut</button>
+    </div>
   </div>
-  <div class="touch-hint">Glissez à droite de l'écran pour orienter le bras (joystick droit)</div>
+  <div class="touch-hint">Joystick droit (à droite de l'écran) : viser + frapper</div>
 </div>
 
 <script type="module" src="./src/main.js"></script>

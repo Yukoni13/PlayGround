@@ -4,7 +4,7 @@
 import {
   TAU, rgba, circle, ellipse, poly, rr, glow, noGlow, capsule, star, lighten, darken, mix, css, hexRgb,
 } from './render-common.js';
-import { clamp, lerp } from './world.js';
+import { clamp, lerp, groundY } from './world.js';
 import { R } from './ragdoll.js';
 
 const OUTLINE = '#1a1420';

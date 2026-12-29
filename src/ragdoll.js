@@ -278,3 +278,71 @@ export class Ragdoll {
   collapse() { this.limp = true; }
   wake() { this.limp = false; }
 }
+
+// ─────────────────────────── Hitbox corporelle (ragdoll) ───────────────────────────
+// La hitbox de chaque personnage est son corps : segments entre les os du squelette.
+export function segDist(ax, ay, bx, by, px, py) {
+  const dx = bx - ax, dy = by - ay;
+  const l2 = dx * dx + dy * dy;
+  let t = l2 > 0.0001 ? ((px - ax) * dx + (py - ay) * dy) / l2 : 0;
+  t = clamp(t, 0, 1);
+  return Math.hypot(px - (ax + dx * t), py - (ay + dy * t));
+}
+
+// Teste si un point (avec rayon) touche le corps simulé d'un ragdoll.
+export function rigBodyHit(rig, x, y, extra = 0) {
+  if (!rig) return false;
+  const P = rig.points, w = rig.w, h = rig.h;
+  const type = rig.type;
+  if (type === 'blob') {
+    const c = P[0];
+    const rx = w * 0.47 + extra, ry = h * 0.45 + extra;
+    if (rx > 0 && ry > 0) {
+      const dx = (x - c.x) / rx, dy = (y - c.y) / ry;
+      if (dx * dx + dy * dy <= 1) return true;
+    }
+    for (let i = 1; i <= 8; i++) {
+      const p = P[i];
+      if (Math.hypot(x - p.x, y - p.y) <= h * 0.18 + extra) return true;
+    }
+    return false;
+  }
+  const seg = (ia, ib, r) => {
+    const a = P[ia], b = P[ib];
+    if (!a || !b) return false;
+    return segDist(a.x, a.y, b.x, b.y, x, y) <= r + extra;
+  };
+  const head = P[R.HEAD];
+  if (type === 'quadruped') {
+    const hr = clamp(h * 0.24, 6, 24);
+    if (head && Math.hypot(x - head.x, y - head.y) <= hr + extra) return true;
+    return seg(R.PELVIS, R.CHEST, h * 0.30) || seg(R.CHEST, R.HEAD, h * 0.16)
+      || seg(R.CHEST, R.ELBOW_L, h * 0.08) || seg(R.ELBOW_L, R.HAND_L, h * 0.07)
+      || seg(R.CHEST, R.ELBOW_R, h * 0.08) || seg(R.ELBOW_R, R.HAND_R, h * 0.07)
+      || seg(R.PELVIS, R.KNEE_L, h * 0.09) || seg(R.KNEE_L, R.FOOT_L, h * 0.07)
+      || seg(R.PELVIS, R.KNEE_R, h * 0.09) || seg(R.KNEE_R, R.FOOT_R, h * 0.07)
+      || seg(R.PELVIS, R.TAIL1, h * 0.08) || seg(R.TAIL1, R.TAIL2, h * 0.07)
+      || seg(R.TAIL2, R.TAIL3, h * 0.06) || seg(R.TAIL3, R.TAIL4, h * 0.05);
+  }
+  if (type === 'wyvern') {
+    const hr = clamp(h * 0.12, 8, 24);
+    if (head && Math.hypot(x - head.x, y - head.y) <= hr + extra) return true;
+    return seg(R.PELVIS, R.CHEST, w * 0.16) || seg(R.CHEST, R.HEAD, w * 0.13)
+      || seg(R.CHEST, R.ELBOW_L, w * 0.08) || seg(R.ELBOW_L, R.HAND_L, w * 0.06)
+      || seg(R.CHEST, R.ELBOW_R, w * 0.08) || seg(R.ELBOW_R, R.HAND_R, w * 0.06)
+      || seg(R.PELVIS, R.KNEE_L, w * 0.08) || seg(R.KNEE_L, R.FOOT_L, w * 0.06)
+      || seg(R.PELVIS, R.KNEE_R, w * 0.08) || seg(R.KNEE_R, R.FOOT_R, w * 0.06)
+      || seg(R.PELVIS, R.TAIL1, w * 0.11) || seg(R.TAIL1, R.TAIL2, w * 0.09)
+      || seg(R.TAIL2, R.TAIL3, w * 0.075) || seg(R.TAIL3, R.TAIL4, w * 0.06);
+  }
+  // bipède : torse, tête, bras et jambes
+  const hr = clamp(h * 0.115, 5.5, 20);
+  if (head && Math.hypot(x - head.x, y - head.y) <= hr + extra) return true;
+  const torsoR = Math.max(6, w * 0.32);
+  const limbR = Math.max(3.2, Math.min(w, h) * 0.095);
+  return seg(R.PELVIS, R.CHEST, torsoR) || seg(R.CHEST, R.HEAD, hr * 0.55)
+    || seg(R.CHEST, R.ELBOW_L, limbR) || seg(R.ELBOW_L, R.HAND_L, limbR * 0.9)
+    || seg(R.CHEST, R.ELBOW_R, limbR) || seg(R.ELBOW_R, R.HAND_R, limbR * 0.9)
+    || seg(R.PELVIS, R.KNEE_L, limbR * 1.05) || seg(R.KNEE_L, R.FOOT_L, limbR)
+    || seg(R.PELVIS, R.KNEE_R, limbR * 1.05) || seg(R.KNEE_R, R.FOOT_R, limbR);
+}
