@@ -3,9 +3,10 @@ import {
   REGIONS, WEAPONS, RARITY, ORIGINAL_IDS, ORIGINAL_SHORT, WORLD_WIDTH,
   REALM_X0, REALM_X1, REALM_SPAWN_X, REALM_EXIT_X, GOD_X, GOD_ARENA, PORTAL_X, FOREST_PEAK_X,
   GOD_LINES, levelHpBonus, regionIndexAt, isRealmX,
+  DUNGEONS, dungeonAt, isDungeonX,
 } from './config.js';
 import {
-  clamp, lerp, groundY, buildSpawnSlots, SHRINES, NPCS, CHESTS, ARENAS, arenaAt, lavaAt,
+  clamp, lerp, groundY, buildSpawnSlots, SHRINES, NPCS, CHESTS, ARENAS, PORTALS, arenaAt, lavaAt,
 } from './world.js';
 import { GodBattle } from './god.js';
 import { AudioFX } from './audio.js';
@@ -13,6 +14,7 @@ import { Input } from './input.js';
 import { Player } from './player.js';
 import { Enemy, Projectile, Pickup } from './entities.js';
 import { Renderer } from './renderer.js';
+import { NpcActor } from './npc.js';
 
 const SAVE_KEY = 'physicia_save_v1';
 const SOUND_KEY = 'physicia_sound_v1';
@@ -87,6 +89,7 @@ export class Game {
     this.godMode = false;
     this.pendingGodReturn = null;
     this.enemies = []; this.projectiles = []; this.pickups = [];
+    this.corpses = [];
     this.particles = []; this.floaters = []; this.afterimages = [];
     this.activeBoss = null; this.activeArena = null;
     this.endingCountdown = -1; this.endingSeen = false;
@@ -98,6 +101,8 @@ export class Game {
     this.bossIntroAt = -99; this.comboShow = 0; this.lastCombo = 0;
     this.player = new Player(this, startX);
     this.godBattle = new GodBattle(this);
+    // Chaque PNJ possède son propre corps ragdoll simulé (anciens et forgerons).
+    this.npcs = NPCS.map(n => new NpcActor(n));
     for (const s of this.slots) { s.enemy = null; s.respawnAt = 0; }
   }
 
@@ -145,14 +150,19 @@ export class Game {
   saveGame(manual = false) {
     try {
       const p = this.player;
+      // La Demeure de GOD n'est jamais sauvegardée en tant que position : on
+      // restaure le joueur au sommet. Les donjons, eux, conservent leur position.
+      const safeX = isRealmX(p.x) ? clamp(FOREST_PEAK_X - 360, 80, WORLD_WIDTH - 80) : p.x;
+      const safeResp = { ...p.respawn };
+      if (isRealmX(safeResp.x)) safeResp.x = clamp(FOREST_PEAK_X - 360, 80, WORLD_WIDTH - 80);
       const data = {
         v: 1, savedAt: Date.now(), playTime: this.playTime,
         player: {
-          x: isRealmX(p.x) ? clamp(FOREST_PEAK_X - 360, 80, WORLD_WIDTH - 80) : p.x, y: 0,
+          x: safeX, y: 0,
           level: p.level, xp: p.xp, hp: p.hp, maxHp: p.maxHp, stamina: p.stamina,
           shards: p.shards, potions: p.potions, maxPotions: p.maxPotions,
           weapons: p.weapons.map(w => ({ id: w.id, upg: w.upg || 0 })),
-          equipped: p.equipped, respawn: { ...p.respawn }, stats: { ...p.stats },
+          equipped: p.equipped, respawn: safeResp, stats: { ...p.stats },
         },
         shrines: [...this.shrines], openedChests: [...this.openedChests],
         takenPedestals: [...this.takenPedestals], bossDefeated: [...this.bossDefeated],
@@ -175,7 +185,9 @@ export class Game {
     const sp = d.player || {};
     let px = Number(sp.x);
     if (!Number.isFinite(px)) px = 760;
-    px = clamp(px, 80, WORLD_WIDTH - 80);
+    const lastX = REGIONS[REGIONS.length - 1].x1 - 80;
+    if (px > WORLD_WIDTH - 80 && !isDungeonX(px)) px = 760;
+    px = clamp(px, 80, lastX);
     if (isRealmX(px)) px = clamp(FOREST_PEAK_X - 360, 80, REALM_X0 - 80);
     this.resetRuntime(px);
     const p = this.player;
@@ -198,7 +210,9 @@ export class Game {
     p.maxPotions = 5;
     p.potions = clamp(Math.floor(sp.potions ?? 1), 0, p.maxPotions);
     if (sp.respawn && Number.isFinite(Number(sp.respawn.x))) {
-      p.respawn = { x: clamp(Number(sp.respawn.x), 60, WORLD_WIDTH - 60), y: 0 };
+      let rx = Number(sp.respawn.x);
+      if (rx > WORLD_WIDTH - 60 && !isDungeonX(rx)) rx = 760;
+      p.respawn = { x: clamp(rx, 60, lastX), y: 0 };
       if (isRealmX(p.respawn.x)) p.respawn.x = clamp(FOREST_PEAK_X - 360, 80, REALM_X0 - 80);
       p.respawn.y = groundY(p.respawn.x);
     }
@@ -216,8 +230,6 @@ export class Game {
     this.godBattle.defeated = this.godDefeated;
     this.playTime = Math.max(0, Number(d.playTime) || 0);
 
-    // Sécurité : le portail exige les cinq Armes Originelles
-    if (px > PORTAL_X + 160 && p.originalsCount() < 5) px = PORTAL_X - 160;
     p.x = px;
     p.y = groundY(p.x);
     p.initRagdoll();
@@ -312,6 +324,18 @@ export class Game {
       const e = this.enemies[i];
       if (!e.dead) e.update(dt, this);
     }
+    // Physique des PNJ (ragdolls)
+    for (let i = 0; i < this.npcs.length; i++) {
+      const a = this.npcs[i];
+      if (Math.abs(a.x - p.x) < 1800) a.update(dt, this);
+    }
+    // Cadavres ragdoll : les corps abandonnés aux membres liés retombent et glissent au sol.
+    for (let i = 0; i < this.corpses.length; i++) {
+      const c = this.corpses[i];
+      if (Math.abs(c.x - p.x) < 2200) c.updateCorpse(dt);
+      else c.deathT = Math.max(c.deathT, c.corpseDur - 0.2);
+    }
+    this.corpses = this.corpses.filter(c => c.deathT < c.corpseDur);
     for (let i = 0; i < this.projectiles.length; i++) {
       const pr = this.projectiles[i];
       if (!pr.dead) pr.update(dt, this);
@@ -350,6 +374,9 @@ export class Game {
   updateDying(dt) {
     this.deathT += dt;
     this.updateAmbient(dt);
+    this.player.updateDead(dt, this);
+    for (const c of this.corpses) c.updateCorpse(dt);
+    this.corpses = this.corpses.filter(c => c.deathT < c.corpseDur);
     this.updateCamera(dt);
     if (this.deathT >= 1.4) {
       this.resetActiveBoss();
@@ -419,8 +446,9 @@ export class Game {
     const z = this.camera.zoom, p = this.player;
     const halfW = w / (2 * z);
     const inRealm = isRealmX(p.x);
-    const minX = inRealm ? REALM_X0 : 0;
-    const maxX = inRealm ? REALM_X1 : WORLD_WIDTH;
+    const dun = dungeonAt(p.x);
+    const minX = dun ? dun.x0 : inRealm ? REALM_X0 : 0;
+    const maxX = dun ? dun.x1 : inRealm ? REALM_X1 : WORLD_WIDTH;
     let tx = p.x + clamp((p.aim.x - p.x) * 0.12, -80, 80) + p.vx * 0.06;
     let ty = p.y - 116 + clamp(p.vy * 0.05, -40, 50);
     tx = clamp(tx, minX + halfW, maxX - halfW);
@@ -438,7 +466,7 @@ export class Game {
   computeAim() {
     const p = this.player, inp = this.input;
     // Joystick droit tactile : orientation libre du bras / de l'arme
-    if (inp.aimStick && inp.aimStick.active) {
+    if (inp.aimStick && inp.aimStick.active && Math.hypot(inp.aimStick.x, inp.aimStick.y) > 0.16) {
       const s = inp.aimStick;
       const len = Math.hypot(s.x, s.y) || 1;
       const reach = 280 * clamp(len, 0.25, 1);
@@ -508,6 +536,43 @@ export class Game {
         size: rand(1.4, 3), color: '#c79bff', life: 0.9, maxLife: 0.9, shrink: true, glow: true,
       });
     }
+  }
+
+  // ─────────────────────────── Donjons ───────────────────────────
+  enterDungeon(d) {
+    const p = this.player;
+    p.x = d.spawnX; p.y = groundY(p.x);
+    p.vx = 0; p.vy = 0; p.onGround = true; p.attackT = -1; p.dashT = 0; p.invuln = Math.max(p.invuln, 0.7);
+    p.initRagdoll();
+    this.activeBoss = null; this.activeArena = null;
+    this.projectiles = [];
+    this.lastRegion = -1;
+    const idx = 6 + DUNGEONS.indexOf(d);
+    this.region = idx;
+    this.updateCamera(0, true);
+    this.fade = 0.85; this.fadeTarget = 0;
+    this.audio.play('gate');
+    this.emitBanner(REGIONS[idx].nation, REGIONS[idx].name);
+    this.emitToast(`${d.name} : vainquez ses gardiens et trouvez le trésor au fond.`, 'info');
+    this.emitShock(p.x, p.y, 160, d.accent);
+    this.burst(p.x, p.y - 60, d.accent, 22, 210, 0.7);
+    this.updateEnemyPopulation(true);
+  }
+
+  leaveDungeon(d) {
+    const p = this.player;
+    const pt = PORTALS.find(o => o.dungeon.id === d.id);
+    p.x = pt ? pt.x - 90 : 760; p.y = groundY(p.x);
+    p.vx = 0; p.vy = 0; p.onGround = true; p.attackT = -1; p.dashT = 0;
+    p.initRagdoll();
+    this.projectiles = [];
+    this.lastRegion = -1;
+    const R = REGIONS[d.region];
+    this.region = d.region;
+    this.updateCamera(0, true);
+    this.fade = 0.85; this.fadeTarget = 0;
+    this.audio.play('gate');
+    this.emitBanner(R.nation, R.name);
   }
 
   // ─────────────────────────── Demeure de GOD ───────────────────────────
@@ -648,6 +713,7 @@ export class Game {
     }
     // Les boss vaincus sont retirés de la liste pour réapparaître dans leurs arènes.
     this.enemies = this.enemies.filter(e => !(e.boss && ARENAS.some(a => a.id === (e.arena && e.arena.id))));
+    this.corpses = this.corpses.filter(c => !(c.boss && ARENAS.some(a => a.id === (c.arena && c.arena.id))));
     this.activeBoss = null; this.activeArena = null;
     this.gateAnnounced = false;
     this.godEncounterSeen = false;
@@ -675,6 +741,8 @@ export class Game {
     this.audio.play('victory');
     this.shake(24);
     this.emitShock(this.godBattle.x, this.godBattle.y, 320, '#fff0b8');
+    // Le corps ragdoll de GOD s'effondre, foudroyé au cœur.
+    this.godBattle.collapse(Math.sign(this.godBattle.x - p.x) || 1);
     this.burst(this.godBattle.x, this.godBattle.y - 110, '#ffe07a', 64, 380, 1.2);
     this.burst(this.godBattle.x, this.godBattle.y - 110, '#ff7a9a', 40, 300, 1.0);
     this.burst(this.godBattle.x, this.godBattle.y - 110, '#ffffff', 30, 240, 0.9);
@@ -696,7 +764,7 @@ export class Game {
     if (!this.sandboxUnlocked()) return false;
     if (this.godBattle.active && !this.godBattle.over) return false;
     const p = this.player;
-    p.x = clamp(spot.x, 60, REALM_X1 - 60);
+    p.x = clamp(spot.x, 60, REGIONS[REGIONS.length - 1].x1 - 60);
     p.y = groundY(p.x);
     p.vx = 0; p.vy = 0; p.onGround = true; p.attackT = -1; p.dashT = 0;
     p.invuln = Math.max(p.invuln, 1.2);
@@ -829,6 +897,7 @@ export class Game {
     let best = null, bestD = Infinity;
     const consider = (obj, d, max) => { if (d <= max && d < bestD) { bestD = d; best = obj; } };
     const inRealm = isRealmX(p.x);
+    const inDungeon = dungeonAt(p.x);
 
     if (!inRealm) {
       for (const c of CHESTS) {
@@ -851,14 +920,35 @@ export class Game {
         const w = WEAPONS[a.weapon];
         consider({ kind: 'pedestal', id: a.id, ref: a, x: px, py: gy - 188, prompt: `Prendre ${w.name}` }, Math.abs(p.x - px), 92);
       }
-      // Portail de GOD au sommet du Mont Émeraude
-      const portalD = Math.abs(p.x - PORTAL_X);
-      if (portalD < 190) {
-        consider({
-          kind: 'portal', id: 'portal', x: PORTAL_X,
-          py: groundY(PORTAL_X) - 300,
-          prompt: this.gateOpen() ? "Traverser le portail de GOD" : 'Examiner le portail de GOD',
-        }, portalD, 190);
+      if (inDungeon) {
+        // Portail de sortie du donjon
+        const exD = Math.abs(p.x - inDungeon.exitX);
+        if (exD < 190) {
+          consider({
+            kind: 'exitDungeon', id: 'exitDungeon', ref: inDungeon, x: inDungeon.exitX,
+            py: groundY(inDungeon.exitX) - 210, prompt: 'Retourner en PHYSICIA',
+          }, exD, 190);
+        }
+      } else {
+        // Portail de GOD au sommet du Mont Émeraude
+        const portalD = Math.abs(p.x - PORTAL_X);
+        if (portalD < 190) {
+          consider({
+            kind: 'portal', id: 'portal', x: PORTAL_X,
+            py: groundY(PORTAL_X) - 300,
+            prompt: this.gateOpen() ? "Traverser le portail de GOD" : 'Examiner le portail de GOD',
+          }, portalD, 190);
+        }
+        // Portails des donjons régionaux
+        for (const pt of PORTALS) {
+          const pd = Math.abs(p.x - pt.x);
+          if (pd < 185) {
+            consider({
+              kind: 'dungeonPortal', id: pt.id, ref: pt, x: pt.x,
+              py: groundY(pt.x) - 220, prompt: `Entrer : ${pt.name}`,
+            }, pd, 185);
+          }
+        }
       }
     } else {
       // Portail de retour vers PHYSICIA
@@ -900,6 +990,12 @@ export class Game {
       }
     } else if (it.kind === 'exitRealm') {
       this.leaveRealm();
+    } else if (it.kind === 'dungeonPortal') {
+      this.audio.play('gate');
+      this.enterDungeon(it.ref.dungeon);
+    } else if (it.kind === 'exitDungeon') {
+      this.audio.play('gate');
+      this.leaveDungeon(it.ref);
     } else if (it.kind === 'god') {
       this.audio.play('click');
       if (this.godDefeated) {
@@ -1257,7 +1353,15 @@ export class Game {
   killEnemy(e) {
     if (!e || e.dead) return;
     e.dead = true;
+    // Le corps ragdoll s'effondre et reste quelques instants au sol.
     const p = this.player, def = e.def;
+    if (e.rig) {
+      e.goLimp(e.lastHitDir || (e.x < p.x ? 1 : -1));
+      e.deathT = 0;
+      e.corpseDur = e.boss ? 4.6 : 2.4;
+      this.corpses.push(e);
+      if (this.corpses.length > 26) this.corpses.shift();
+    }
     p.stats.kills = (p.stats.kills || 0) + 1;
     const col = def.color || def.accent || '#ffffff';
 

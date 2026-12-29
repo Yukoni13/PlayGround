@@ -2,7 +2,7 @@
 import { Game } from './game.js';
 import {
   REGIONS, WEAPONS, BOSSES, RARITY, ORIGINAL_IDS, ORIGINAL_REGION_SHORT, NPC_DIALOGS, WORLD_WIDTH,
-  GOD_LINES, GOD_FORMS, SANDBOX_SPOTS, isRealmX,
+  GOD_LINES, GOD_FORMS, SANDBOX_SPOTS, isRealmX, dungeonAt,
 } from './config.js';
 import { ARENAS, regionIndexAt } from './world.js';
 
@@ -73,12 +73,13 @@ function showToast(text, kind = 'info') {
   msg.className = 'toast-msg'; msg.textContent = text;
   t.append(ico, msg);
   el.toasts.appendChild(t);
-  while (el.toasts.children.length > 5) el.toasts.firstElementChild.remove();
+  const compact = document.body.classList.contains('is-touch') || window.innerWidth <= 780;
+  while (el.toasts.children.length > (compact ? 2 : 5)) el.toasts.firstElementChild.remove();
   requestAnimationFrame(() => t.classList.add('show'));
   setTimeout(() => {
     t.classList.remove('show'); t.classList.add('out');
     setTimeout(() => t.remove(), 420);
-  }, 4400);
+  }, compact ? 3000 : 4400);
 }
 
 let bannerTimer = 0, bannerClear = 0;
@@ -151,6 +152,8 @@ function updateRelics() {
 
 function computeObjective() {
   const p = game.player;
+  const dun = dungeonAt(p.x);
+  if (dun) return `${dun.name} — terrassez ses gardiens et ouvrez le coffre au fond du donjon.`;
   const count = ORIGINAL_IDS.filter(id => p.hasWeapon(id)).length;
   if (count < 5) {
     // Les cinq régions sont libres : on indique la prochaine arme manquante sans imposer d'ordre.

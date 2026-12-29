@@ -5,7 +5,7 @@ export class Input {
     this.keys = new Set();
     this.pressed = new Set();
     this.mouse = { x: 0, y: 0, down: false, justDown: false, justUp: false };
-    this.touch = { left: false, right: false, attack: false, justAttack: false, jump: false, dash: false, interact: false, potion: false, weapon: false };
+    this.touch = { left: false, right: false, jump: false, jumpHeld: false, dash: false, interact: false, potion: false, weapon: false };
     // Stick droit tactile : oriente le bras et l'arme (vecteur normalisé -1..1)
     this.aimStick = { active: false, x: 0, y: 0, ox: 0, oy: 0, id: null };
     this.isTouch = false;
@@ -22,7 +22,7 @@ export class Input {
       this.onAnyInput && this.onAnyInput();
     });
     window.addEventListener('keyup', (e) => { this.keys.delete(e.code); });
-    window.addEventListener('blur', () => { this.keys.clear(); this.mouse.down = false; this.touch.left = this.touch.right = this.touch.attack = false; });
+    window.addEventListener('blur', () => { this.keys.clear(); this.mouse.down = false; this.touch.left = this.touch.right = this.touch.jumpHeld = false; this.aimStick.active = false; this.aimStick.id = null; });
     const cv = this.canvas;
     cv.addEventListener('pointermove', (e) => {
       if (e.pointerType === 'touch') return;
@@ -76,9 +76,10 @@ export class Input {
         e.preventDefault();
         this.isTouch = true;
         this.onAnyInput && this.onAnyInput();
-        if (key === 'left' || key === 'right' || key === 'attack') {
+        if (key === 'left' || key === 'right') {
           this.touch[key] = true;
-          if (key === 'attack') this.touch.justAttack = true;
+        } else if (key === 'jump') {
+          this.touch.jump = true; this.touch.jumpHeld = true;
         } else {
           this.touch[key] = true;
         }
@@ -86,7 +87,8 @@ export class Input {
       };
       const up = (e) => {
         e.preventDefault();
-        if (key === 'left' || key === 'right' || key === 'attack') this.touch[key] = false;
+        if (key === 'left' || key === 'right') this.touch[key] = false;
+        else if (key === 'jump') this.touch.jumpHeld = false;
         el.classList.remove('is-pressed');
       };
       el.addEventListener('pointerdown', down);
@@ -102,17 +104,21 @@ export class Input {
   }
   axisX() {
     let a = 0;
-    if (this.down(['KeyA', 'ArrowLeft', 'KeyQ']) || this.touch.left) a -= 1;
+    if (this.down(['KeyA', 'ArrowLeft']) || this.touch.left) a -= 1;
     if (this.down(['KeyD', 'ArrowRight']) || this.touch.right) a += 1;
     return a;
   }
-  get attackHeld() { return this.mouse.down || this.touch.attack; }
-  get attackPressed() { return this.mouse.justDown || this.touch.justAttack; }
+  // Pas de bouton d'attaque : sur mobile, le joystick droit oriente le bras ET frappe dès qu'on le pousse.
+  get aimStickEngaged() {
+    const s = this.aimStick;
+    return !!(s && s.active && Math.hypot(s.x, s.y) > 0.16);
+  }
+  get attackHeld() { return this.mouse.down || this.aimStickEngaged; }
+  get attackPressed() { return this.mouse.justDown || this.aimStickEngaged; }
   endFrame() {
     this.pressed.clear();
     this.mouse.justDown = false;
     this.mouse.justUp = false;
-    this.touch.justAttack = false;
     this.touch.jump = false; this.touch.dash = false; this.touch.interact = false; this.touch.potion = false; this.touch.weapon = false;
   }
 }

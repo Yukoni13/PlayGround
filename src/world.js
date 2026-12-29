@@ -3,6 +3,7 @@
 import {
   REGIONS, REGION_MONSTERS, REGION_WIDTH, WORLD_WIDTH, REALM_X0, REALM_X1,
   FOREST_PEAK_X, PORTAL_X, SUMMIT_Y, GOD_ARENA, regionIndexAt,
+  DUNGEONS, dungeonAt, isDungeonX,
 } from './config.js';
 export { regionIndexAt } from './config.js';
 
@@ -25,10 +26,24 @@ export function fbm(x, oct = 4) {
   return a / norm;
 }
 
-// ─────────────────────────── MONTAGNE DE LA FORÊT ───────────────────────────
-export const FOREST_MOUNTAIN = { x: FOREST_PEAK_X, halfW: 3000, topW: 420, height: 300 };
+// ─────────────────────────── LES CINQ GRANDES MONTAGNES ───────────────────────────
+// Chaque région possède une grande montagne à gravir : son sommet abrite le
+// gardien régional, l'autel de l'Arme Originelle et (en forêt) le portail de GOD.
+export const FOREST_MOUNTAIN = { region: 0, x: FOREST_PEAK_X, halfW: 3000, topW: 420, height: 300 };
+export const MOUNTAINS = [
+  FOREST_MOUNTAIN,
+  { region: 1, x: 25200, halfW: 2800, topW: 620, height: 302 },
+  { region: 2, x: 39100, halfW: 2700, topW: 620, height: 262 },
+  { region: 3, x: 53300, halfW: 2700, topW: 640, height: 222 },
+  { region: 4, x: 67300, halfW: 2700, topW: 640, height: 251 },
+];
 export function onForestMountain(x) {
   return Math.abs(x - FOREST_PEAK_X) < FOREST_MOUNTAIN.halfW;
+}
+export function mountainAtRegion(r) { return MOUNTAINS[r] || null; }
+export function mountainAt(x) {
+  for (const m of MOUNTAINS) if (Math.abs(x - m.x) < m.halfW) return m;
+  return null;
 }
 
 // ─────────────────────────── LAYOUT ───────────────────────────
@@ -41,12 +56,18 @@ export const VILLAGES = [
 ];
 
 export const ARENAS = [
-  { id: 'a_forest', region: 0, x: 6400, hw: 560, y: 480, boss: 'treant', weapon: 'root_blade', name: 'Clairière du Gardien' },
-  { id: 'a_snow', region: 1, x: 25200, hw: 580, y: 470, boss: 'ice_colossus', weapon: 'frost_scythe', name: 'Cercle de Givre' },
-  { id: 'a_desert', region: 2, x: 39100, hw: 590, y: 480, boss: 'sand_colossus', weapon: 'sun_scimitar', name: 'Arène du Zénith' },
-  { id: 'a_mountains', region: 3, x: 53300, hw: 600, y: 540, boss: 'mountain_titan', weapon: 'storm_axe', name: 'Trône des Cimes' },
-  { id: 'a_volcano', region: 4, x: 67300, hw: 600, y: 480, boss: 'ash_dragon', weapon: 'magma_hammer', name: 'Cœur de la Fournaise' },
+  { id: 'a_forest', region: 0, x: 10200, hw: 320, y: 170, boss: 'treant', weapon: 'root_blade', name: 'Sommet du Mont Émeraude' },
+  { id: 'a_snow', region: 1, x: 25200, hw: 580, y: 170, boss: 'ice_colossus', weapon: 'frost_scythe', name: 'Cime de Givre' },
+  { id: 'a_desert', region: 2, x: 39100, hw: 590, y: 185, boss: 'sand_colossus', weapon: 'sun_scimitar', name: 'Plateau du Zénith' },
+  { id: 'a_mountains', region: 3, x: 53300, hw: 600, y: 185, boss: 'mountain_titan', weapon: 'storm_axe', name: 'Trône des Cimes' },
+  { id: 'a_volcano', region: 4, x: 67300, hw: 600, y: 180, boss: 'ash_dragon', weapon: 'magma_hammer', name: 'Cratère des Cendres' },
 ];
+
+// Portails de donjon : un par région, chacun mène vers un donjon hors monde.
+export const PORTALS = DUNGEONS.map((d, i) => ({
+  id: `portal_${d.id}`, dungeon: d, region: d.region, name: d.name,
+  x: [13600, 22000, 34100, 45900, 62200][i],
+}));
 
 export const FROZEN_LAKE = { x0: 18800, x1: 21800, y: 505 };
 
@@ -90,6 +111,10 @@ const FIELD_CHESTS = [
 FIELD_CHESTS.forEach((c, i) => {
   CHESTS.push({ id: `chest_f${i}`, x: c[0], weapon: c[1], shards: c[2] ?? 30, potions: c[3] ?? 1 });
 });
+// Trésors des donjons (butin de fin de donjon, une seule fois par donjon)
+for (const d of DUNGEONS) {
+  CHESTS.push({ id: `chest_${d.id}`, x: d.chestX, weapon: d.weapon, shards: d.shards, potions: d.potions });
+}
 
 // ─────────────────────────── TERRAIN ───────────────────────────
 function ridgeBump(x, cx, halfW, h) {
@@ -104,34 +129,35 @@ function mesa(x, cx, halfW, topW, h) {
   const t = (halfW - d) / (halfW - topW);
   return h * smooth(t);
 }
-function forestMountain(x) {
-  const d = Math.abs(x - FOREST_PEAK_X);
-  const { halfW, topW, height } = FOREST_MOUNTAIN;
+function peakMountain(x, m) {
+  const d = Math.abs(x - m.x);
+  const { halfW, topW, height } = m;
   if (d >= halfW) return 0;
-  const H = height - 20; // le plateau du sommet est fixé à SUMMIT_Y
-  if (d <= topW) return H;
+  if (d <= topW) return height;
   const t = (halfW - d) / (halfW - topW);
   const s = smooth(t);
-  const rough = Math.sin(x * 0.014) * 9 * s * (1 - t) + Math.sin(x * 0.031 + 1.2) * 4 * s * (1 - t);
-  return H * s + rough;
+  const rough = Math.sin(x * 0.014 + m.region * 2.1) * 9 * s * (1 - t) + Math.sin(x * 0.031 + 1.2 + m.region) * 4 * s * (1 - t);
+  return height * s + rough;
 }
 
 function rawGround(r, x) {
   switch (r) {
     case 0: // Forêt : collines douces + immense Mont Émeraude
-      return 470 + (fbm(x * 0.0011 + 3.1, 4) - 0.5) * 140 + (fbm(x * 0.006 + 1.7, 3) - 0.5) * 26 - forestMountain(x);
-    case 1: // Neige : plaines blanches, falaises glacées, grandes montagnes
+      return 470 + (fbm(x * 0.0011 + 3.1, 4) - 0.5) * 140 + (fbm(x * 0.006 + 1.7, 3) - 0.5) * 26 - peakMountain(x, MOUNTAINS[0]);
+    case 1: // Neige : plaines blanches, falaises glacées, grande Cime de Givre
       return 455 + (fbm(x * 0.0010 + 11.2, 4) - 0.5) * 185 + (fbm(x * 0.0045 + 5.1, 3) - 0.5) * 26
-        - ridgeBump(x, 16900, 1600, 190) - ridgeBump(x, 23700, 1500, 230);
-    case 2: // Désert : dunes, mesas et plateaux arides
+        - ridgeBump(x, 16900, 1600, 190) - peakMountain(x, MOUNTAINS[1]);
+    case 2: // Désert : dunes, mesas et plateaux arides + plateau du Zénith
       return 485 + (fbm(x * 0.0015 + 21.4, 4) - 0.5) * 120 + Math.sin(x * 0.0041 + 0.7) * 38 + (fbm(x * 0.008 + 2.2, 3) - 0.5) * 16
-        - mesa(x, 32200, 820, 330, 130) - mesa(x, 35100, 960, 430, 165) - mesa(x, 41000, 650, 280, 110);
-    case 3: // Montagnes : relief irrégulier, nombreuses différences de hauteur
+        - mesa(x, 32200, 820, 330, 130) - mesa(x, 35100, 960, 430, 165) - mesa(x, 41000, 650, 280, 110) - peakMountain(x, MOUNTAINS[2]);
+    case 3: // Montagnes : relief irrégulier + grand sommet du Trône des Cimes
       return Math.max(248, 520 + (fbm(x * 0.0019 + 31.9, 4) - 0.5) * 430 + (fbm(x * 0.007 + 8.5, 3) - 0.5) * 72
-        - ridgeBump(x, 45600, 1400, 170) - ridgeBump(x, 48400, 1250, 215) - ridgeBump(x, 51100, 1500, 190));
-    case 4: // Volcan : roches sombres, reliefs volcaniques
+        - ridgeBump(x, 45600, 1400, 170) - ridgeBump(x, 48400, 1250, 215) - ridgeBump(x, 51100, 1500, 190))
+        - peakMountain(x, MOUNTAINS[3]);
+    case 4: // Volcan : roches sombres, reliefs volcaniques + cratère volcanique
       return 465 + (fbm(x * 0.0015 + 41.4, 4) - 0.5) * 185 + Math.sin(x * 0.0038 + 1.3) * 30 + (fbm(x * 0.009 + 2.2, 3) - 0.5) * 34
-        - ridgeBump(x, 60600, 1350, 150) - ridgeBump(x, 64300, 1500, 185) - ridgeBump(x, 69200, 900, 95);
+        - ridgeBump(x, 60600, 1350, 150) - ridgeBump(x, 64300, 1500, 185) - ridgeBump(x, 69200, 900, 95)
+        - peakMountain(x, MOUNTAINS[4]);
     case 5: // Demeure de GOD
       return GOD_ARENA.y;
     default: return 460;
@@ -153,6 +179,8 @@ function blendedRaw(x) {
 }
 
 export function groundY(x) {
+  const dun = dungeonAt(x);
+  if (dun) return dun.floorY;
   let y = blendedRaw(x);
   let wsum = 0, fsum = 0;
   for (let i = 0; i < FLATS.length; i++) {
@@ -233,6 +261,21 @@ export function buildSpawnSlots() {
       slots.push({ id: sid, x: jx, region: r, kind: pick, level, elite, alive: true, respawnAt: 0 });
     }
   }
+  // Donjons : population propre à chaque salle souterraine
+  DUNGEONS.forEach((d, di) => {
+    let x = d.x0 + 640;
+    let k = 0;
+    while (x < d.chestX - 190) {
+      sid++;
+      const kind = d.mobs[k % d.mobs.length];
+      slots.push({
+        id: sid, x: x + (hash2(sid, 2.2) - 0.5) * 70, region: 6 + di, kind,
+        level: 2 + d.region * 2 + (di >= 3 ? 1 : 0), elite: k === 3, alive: true, respawnAt: 0,
+      });
+      x += 172 + hash2(sid, 1.3) * 58;
+      k++;
+    }
+  });
   return slots;
 }
 
@@ -250,6 +293,12 @@ const PROP_TABLES = [
   { back: [['dead_tree', 34], ['basalt_spire', 24], ['lavarock', 26], ['dead_tree2', 16]], front: [['charred_bush', 34], ['ember_rock', 30], ['bone', 16], ['vent', 20]] },
   // 5 — Demeure de GOD
   { back: [['gold_pillar', 36], ['celestial_tree', 28], ['marble_arch', 18], ['gold_pillar', 18]], front: [['gold_flower', 36], ['marble_rock', 26], ['gold_grass', 38]] },
+  // 6-10 — Donjons (réutilisent le décor de leur région d'origine, en plus dense)
+  { back: [['tree', 34], ['bush_big', 22], ['ancient', 18], ['rock', 26]], front: [['grass', 34], ['mushroom', 30], ['fern', 36]] },
+  { back: [['pine_snow', 34], ['ice_spike', 30], ['snow_rock', 24], ['dead_tree', 12]], front: [['snow_rock', 34], ['ice_shard', 34], ['frozen_bush', 32]] },
+  { back: [['sandstone_spire', 26], ['sandstone_arch', 20], ['desert_rock', 30], ['dead_tree', 12]], front: [['sand_rock', 32], ['dry_bush', 34], ['skull_bone', 24]] },
+  { back: [['rock_spire', 30], ['boulder_big', 28], ['pine_dark', 22], ['dead_tree', 10]], front: [['rock_small', 36], ['snow_patch', 24], ['alpine_grass', 28]] },
+  { back: [['basalt_spire', 32], ['lavarock', 30], ['dead_tree2', 20], ['ember_rock', 18]], front: [['charred_bush', 34], ['ember_rock', 36], ['bone', 20]] },
 ];
 function pickWeighted(list, h) {
   let total = 0;

@@ -3,34 +3,42 @@ import { BOSSES } from './config.js';
 import { clamp, hash, groundY } from './world.js';
 import { TAU, css, rgba, circle, ellipse, poly, rr, glow, noGlow, capsule, star, lighten, darken } from './render-common.js';
 import { drawHpBar } from './render-actors.js';
+import { drawRagdollEnemy } from './render-creatures.js';
 
-export function drawEnemy(ctx, e, time) {
-  if (e.dead) return;
+export function drawEnemy(ctx, e, time, corpse = false) {
+  if (e.dead && !corpse) return;
   const gy = groundY(e.x);
   ctx.save();
-  ctx.fillStyle = 'rgba(0,0,0,0.22)';
+  ctx.fillStyle = corpse ? 'rgba(0,0,0,0.16)' : 'rgba(0,0,0,0.22)';
   ellipse(ctx, e.x, gy + 3, e.w * (e.boss ? 0.5 : 0.44), 6 + (e.fly ? 2 : 0)); ctx.fill();
-  if (e.boss && e.phase === 2) {
+  if (e.boss && e.phase === 2 && !corpse) {
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
     const g = ctx.createRadialGradient(e.x, e.y - e.h * 0.5, 10, e.x, e.y - e.h * 0.5, e.h * 0.95);
     g.addColorStop(0, rgba(e.def.accent, 0.22 + 0.08 * Math.sin(time * 6))); g.addColorStop(1, rgba(e.def.accent, 0));
     ctx.fillStyle = g; ctx.fillRect(e.x - e.h, e.y - e.h * 1.6, e.h * 2, e.h * 2); ctx.restore();
   }
-  ctx.translate(e.x, e.y);
-  ctx.scale(e.facing, 1);
-  ctx.lineJoin = 'round';
-  const windup = e.state === 'windup';
-  const attack = e.state === 'attack' || e.state === 'dive';
-  if (e.boss) drawBoss(ctx, e, time, windup, attack);
-  else drawMonster(ctx, e, time, windup, attack);
-  // Couronne d'élite
-  if (e.elite && !e.boss) {
-    ctx.fillStyle = '#ffd479'; ctx.strokeStyle = '#5a3a10'; ctx.lineWidth = 1.4;
-    poly(ctx, [[-11, -e.h - 14], [-11, -e.h - 26], [-5, -e.h - 20], [0, -e.h - 29], [5, -e.h - 20], [11, -e.h - 26], [11, -e.h - 14]]);
-    ctx.fill(); ctx.stroke();
+  if (e.rig) {
+    // Rendu commun piloté par le squelette ragdoll PBD (membres, tête et torse simulés).
+    drawRagdollEnemy(ctx, e, time, corpse);
+  } else {
+    ctx.save();
+    ctx.translate(e.x, e.y);
+    ctx.scale(e.facing, 1);
+    ctx.lineJoin = 'round';
+    const windup = e.state === 'windup';
+    const attack = e.state === 'attack' || e.state === 'dive';
+    if (e.boss) drawBoss(ctx, e, time, windup, attack);
+    else drawMonster(ctx, e, time, windup, attack);
+    // Couronne d'élite
+    if (e.elite && !e.boss) {
+      ctx.fillStyle = '#ffd479'; ctx.strokeStyle = '#5a3a10'; ctx.lineWidth = 1.4;
+      poly(ctx, [[-11, -e.h - 14], [-11, -e.h - 26], [-5, -e.h - 20], [0, -e.h - 29], [5, -e.h - 20], [11, -e.h - 26], [11, -e.h - 14]]);
+      ctx.fill(); ctx.stroke();
+    }
+    ctx.restore();
   }
   ctx.restore();
-  if (!e.boss) drawHpBar(ctx, e);
+  if (!e.boss && !corpse) drawHpBar(ctx, e);
 }
 
 function mixc(e, c) { return e.flash > 0 ? '#ffffff' : c; }

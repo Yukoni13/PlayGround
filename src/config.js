@@ -13,6 +13,29 @@ export const PORTAL_X = FOREST_PEAK_X;
 export const SUMMIT_Y = 170;
 export const GRAVITY = 1650;
 
+// ─────────────────────────── DONJONS (portails hors monde) ───────────────────────────
+// Cinq donjons distincts, accessibles par des portails répartis dans les régions.
+// Ils occupent des coordonnées dédiées au-delà de la Demeure de GOD.
+export const DUNGEON_X0 = 76000;
+export const DUNGEON_W = 1900;
+export const DUNGEON_GAP = 300;
+export const DUNGEON_STRIDE = DUNGEON_W + DUNGEON_GAP;
+export const DUNGEONS = [
+  { id: 'd_forest', region: 0, name: 'Donjon des Racines', mobs: ['goblin', 'wolf', 'goblin'],
+    weapon: 'sap_blade', shards: 85, potions: 2, accent: '#8dff6a' },
+  { id: 'd_snow', region: 1, name: 'Donjon de Givre', mobs: ['frost_wolf', 'yeti', 'snow_wraith'],
+    weapon: 'frost_spear', shards: 110, potions: 2, accent: '#bfe9ff' },
+  { id: 'd_desert', region: 2, name: 'Crypte du Mirage', mobs: ['mummy', 'sand_scorpion', 'dune_wraith'],
+    weapon: 'mirage_spear', shards: 140, potions: 2, accent: '#ffcf6a' },
+  { id: 'd_mountains', region: 3, name: 'Forge des Cimes', mobs: ['gargoyle', 'harpy', 'wind_shaman'],
+    weapon: 'thunder_lance', shards: 175, potions: 2, accent: '#d8ccff' },
+  { id: 'd_volcano', region: 4, name: 'Salle de la Fournaise', mobs: ['lava_golem', 'imp', 'salamander'],
+    weapon: 'ember_scythe', shards: 210, potions: 2, accent: '#ff9a5a' },
+].map((d, i) => {
+  const x0 = DUNGEON_X0 + i * DUNGEON_STRIDE, x1 = x0 + DUNGEON_W;
+  return { ...d, x0, x1, spawnX: x0 + 430, exitX: x0 + 160, chestX: x1 - 270, floorY: 520 };
+});
+
 export const REGIONS = [
   {
     id: 'forest', name: "Forêt d'Émeraude", nation: 'Région Forestière', short: 'Forêt',
@@ -71,6 +94,27 @@ export const REGIONS = [
   },
 ];
 
+// Palettes des cinq donjons (régions 6 à 10) — même direction artistique, teintes souterraines.
+const DUNGEON_PALETTES = [
+  ['#06130c', '#103322', '#1e4a33', '#1a3a2b', '#132c20', '#0b1c15', '#3a5b43', '#122119', '#7fbf74', '#b6f07a'],
+  ['#07111f', '#173355', '#3b6688', '#3a5a7c', '#294866', '#172e45', '#4b6b86', '#182a3c', '#bcd8ee', '#eaf7ff'],
+  ['#1a0e06', '#4a2c12', '#7a4a1e', '#5e3a1a', '#442a13', '#2b1a0c', '#7a542a', '#2a1a0c', '#e0ae5c', '#ffdc94'],
+  ['#0d1120', '#27324e', '#4a5878', '#3d4a68', '#2b3650', '#1a2236', '#58647a', '#1d2434', '#b2bdd0', '#e6eeff'],
+  ['#160709', '#3a1214', '#6a261a', '#4a1918', '#331114', '#200a0d', '#4a2522', '#1c0b0d', '#a04a32', '#ff9a5a'],
+];
+DUNGEONS.forEach((d, i) => {
+  const t = DUNGEON_PALETTES[i];
+  REGIONS.push({
+    id: d.id, name: d.name, nation: 'Donjon — ' + REGIONS[d.region].short, short: d.name,
+    x0: d.x0, x1: d.x1, dungeon: true,
+    skyTop: t[0], skyMid: t[1], skyBot: t[2],
+    far: t[3], mid: t[4], near: t[5],
+    ground: t[6], groundDeep: t[7], groundTop: t[8], grass: t[9],
+    accent: d.accent, accent2: '#fff0cc', particle: 'dust', weather: 'dust',
+    music: d.region,
+  });
+});
+
 export const PLAYABLE_REGIONS = REGIONS.slice(0, 5);
 
 export function regionIndexAt(x) {
@@ -79,9 +123,26 @@ export function regionIndexAt(x) {
   if (x < 42000) return 2;
   if (x < 56000) return 3;
   if (x < 70000) return 4;
+  if (x < REALM_X1) return 5;
+  const d = dungeonAt(x);
+  if (d) return 6 + DUNGEONS.indexOf(d);
   return 5;
 }
-export function isRealmX(x) { return x >= REALM_X0; }
+export function dungeonAt(x) {
+  if (x < DUNGEON_X0) return null;
+  const idx = Math.floor((x - DUNGEON_X0) / DUNGEON_STRIDE);
+  if (idx < 0 || idx >= DUNGEONS.length) return null;
+  const d = DUNGEONS[idx];
+  return (x >= d.x0 && x <= d.x1) ? d : null;
+}
+export function isDungeonX(x) { return !!dungeonAt(x); }
+export function isRealmX(x) { return x >= REALM_X0 && x < REALM_X1; }
+export function boundsAt(x) {
+  const d = dungeonAt(x);
+  if (d) return { minX: d.x0 + 36, maxX: d.x1 - 36, kind: 'dungeon', ref: d };
+  if (isRealmX(x)) return { minX: REALM_X0 + 36, maxX: REALM_X1 - 36, kind: 'realm' };
+  return { minX: 46, maxX: WORLD_WIDTH - 46, kind: 'world' };
+}
 
 export const RARITY = [
   { label: 'Commun', color: '#c9c2b8' },
@@ -364,21 +425,21 @@ export const NPC_DIALOGS = {
   ],
   elder_snow: [
     "La Toundra d'Argent n'épargne pas les imprudents. Couvre-toi... ou trouve une meilleure arme.",
-    "Le Colosse de Givre garde la Faux de Givre dans son arène, à l'est. Frappe, recule, recommence.",
+    "Grimpe la Cime de Givre, à l'est de la toundra : le Colosse de Givre y garde la Faux de Givre. Frappe, recule, recommence.",
     "Rien ne t'oblige à rester ici : les cinq régions sont ouvertes depuis le début de ton aventure.",
   ],
   elder_desert: [
     "Le Désert d'Ocre s'étend à perte de vue : dunes, mesas et plateaux arides. La chaleur y est sans pitié.",
-    "Le Colosse des Sables veille sur le Cimeterre du Zénith, au cœur de l'arène de l'est.",
+    "Grimpe le plateau du Zénith, à l'est du désert : le Colosse des Sables y veille sur le Cimeterre du Zénith.",
     "Même si tu échoues devant GOD, souviens-toi : les armes reprennent toujours le chemin de leurs gardiens.",
   ],
   elder_mountains: [
-    "Les Monts Célestes touchent presque le ciel. La Hache de l'Orage est tout là-haut, gardée par le Titan des Cimes.",
+    "Les Monts Célestes touchent presque le ciel. Grimp au sommet du Trône des Cimes : le Titan y garde la Hache de l'Orage.",
     "Ces montagnes ne mènent plus au royaume des dieux : la demeure de GOD ne s'ouvre que par le portail du Mont Émeraude, en Forêt d'Émeraude.",
   ],
   elder_volcano: [
     "Ici, la terre elle-même brûle. Les mares de lave ne pardonnent pas : saute par-dessus ou contourne-les.",
-    "Le Dragon des Cendres crache des flammes. Son arme originelle, le Marteau de Magma, vaut chaque brûlure.",
+    "Grimpe le cratère des Cendres, à l'est du volcan : le Dragon y crache les flammes qui gardent le Marteau de Magma.",
   ],
   blacksmith: [
     "Apporte-moi des Éclats d'éther et je renforcerai ton arme. Chaque amélioration ajoute +3 dégâts.",
@@ -394,4 +455,9 @@ export const SANDBOX_SPOTS = [
   { name: "Terre de Braise — Braiseval", x: 57100 },
   { name: "Sommet du Mont Émeraude", x: FOREST_PEAK_X - 360 },
   { name: "Demeure de GOD", x: REALM_SPAWN_X },
+  { name: "Donjon des Racines", x: DUNGEONS[0].spawnX },
+  { name: "Donjon de Givre", x: DUNGEONS[1].spawnX },
+  { name: "Crypte du Mirage", x: DUNGEONS[2].spawnX },
+  { name: "Forge des Cimes", x: DUNGEONS[3].spawnX },
+  { name: "Salle de la Fournaise", x: DUNGEONS[4].spawnX },
 ];
