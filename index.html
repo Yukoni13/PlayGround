@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#070c17" />
+  <meta name="description" content="THOR — Le Serment du Tonnerre : action-aventure 3D en monde ouvert nordique." />
+  <title>THOR — Le Serment du Tonnerre</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game-canvas" tabindex="0" aria-label="Monde de Sárheim"></canvas>
+    <div class="scene-vignette" aria-hidden="true"></div>
+    <div id="slowmoTint" class="screen-tint slowmo" aria-hidden="true"></div>
+    <div id="stormTint" class="screen-tint storm" aria-hidden="true"></div>
+    <div id="hurtFlash" class="screen-tint hurt" aria-hidden="true"></div>
+    <div id="healFlash" class="screen-tint heal" aria-hidden="true"></div>
+
+    <!-- ============================= HUD ============================= -->
+    <div id="hud" class="hud hidden">
+      <div class="hud-top-left">
+        <div class="status-panel">
+          <div class="portrait" aria-hidden="true"><span class="portrait-rune">ᚦ</span></div>
+          <div class="status-main">
+            <div class="status-head">
+              <div class="status-name">THOR <span class="status-title">Dieu du Tonnerre</span></div>
+              <div class="level-badge">NIV. <span id="levelValue">1</span></div>
+            </div>
+            <div class="bar hp-bar">
+              <div class="bar-fill" id="hpFill"></div>
+              <div class="bar-text"><span class="bar-label">VITALITÉ</span><span id="hpText">100 / 100</span></div>
+            </div>
+            <div class="bar energy-bar">
+              <div class="bar-fill" id="energyFill"></div>
+              <div class="bar-text"><span class="bar-label">FOUDRE</span><span id="energyText">100 / 100</span></div>
+            </div>
+            <div class="bar xp-bar">
+              <div class="bar-fill" id="xpFill"></div>
+            </div>
+            <div class="status-buffs" id="buffRow"></div>
+          </div>
+        </div>
+        <div class="storm-meter" id="stormMeterWrap" title="Maintenez B pour charger la transformation">
+          <div class="storm-label"><span>COURROUX</span><span id="stormText">0%</span></div>
+          <div class="storm-track"><div class="storm-fill" id="stormFill"></div></div>
+        </div>
+      </div>
+
+      <div class="hud-top-center">
+        <div class="zone-line"><span id="zoneName">Colline du Réveil</span></div>
+        <div id="bossBar" class="boss-bar hidden">
+          <div class="boss-head"><span class="boss-name">FENRIR, LE DÉVOREUR</span><span class="boss-phase" id="bossPhase">PHASE I</span></div>
+          <div class="boss-track"><div class="boss-fill" id="bossFill"></div></div>
+        </div>
+      </div>
+
+      <div class="hud-top-right">
+        <div class="world-info">
+          <div class="world-time"><span id="timeIcon">☀</span><span id="timeLabel">08:00</span></div>
+          <div class="world-weather"><span id="weatherIcon">⛅</span><span id="weatherLabel">Éclaircies</span></div>
+        </div>
+        <div class="hud-buttons">
+          <button class="hud-btn" id="btnMap" title="Carte (M)" aria-label="Carte">🗺<span>M</span></button>
+          <button class="hud-btn" id="btnSkills" title="Compétences (K)" aria-label="Compétences">✦<span>K</span></button>
+          <button class="hud-btn" id="btnSound" title="Son" aria-label="Son">🔊</button>
+          <button class="hud-btn" id="btnPause" title="Pause (Échap)" aria-label="Pause">⏸<span>ÉCHAP</span></button>
+        </div>
+      </div>
+
+      <aside class="hud-objectives" id="objectivePanel">
+        <div class="panel-heading"><span class="rune-dot">◆</span> SERMENT DU TONNERRE</div>
+        <ul id="objectiveList"></ul>
+      </aside>
+
+      <div id="crosshair" class="crosshair" aria-hidden="true">
+        <span></span><span></span><span></span><span></span>
+      </div>
+
+      <div id="interactPrompt" class="interact-prompt hidden">
+        <span class="key">E</span>
+        <div class="interact-copy">
+          <div class="interact-main" id="interactMain">Parler</div>
+          <div class="interact-sub" id="interactSub"></div>
+        </div>
+      </div>
+
+      <div class="hud-bottom">
+        <div id="hotbar" class="hotbar" aria-label="Compétences"></div>
+      </div>
+
+      <div id="toastStack" class="toast-stack" aria-live="polite"></div>
+      <div id="zoneBanner" class="zone-banner"><div class="zone-banner-sub">DÉCOUVERTE</div><div class="zone-banner-name" id="zoneBannerName"></div></div>
+      <div id="floatLayer" class="float-layer" aria-hidden="true"></div>
+      <div id="fpsHint" class="fps-hint"></div>
+    </div>
+
+    <!-- ============================= TOUCH ============================= -->
+    <div id="touchUI" class="touch-ui" aria-hidden="true">
+      <div id="joyZone" class="joy-zone">
+        <div class="joy-ring"></div>
+        <div class="joy-knob" id="joyKnob"></div>
+      </div>
+      <div class="touch-cluster">
+        <div class="touch-powers">
+          <button class="tbtn small" data-action="chain" data-touch="tap" aria-label="Chaîne d'éclairs">⛓</button>
+          <button class="tbtn small" data-action="sky" data-touch="tap" aria-label="Foudre céleste">🌩</button>
+          <button class="tbtn small" data-action="slam" data-touch="tap" aria-label="Frappe au sol">💥</button>
+          <button class="tbtn small" data-action="tele" data-touch="tap" aria-label="Téléportation">🌌</button>
+          <button class="tbtn small" data-action="slow" data-touch="tap" aria-label="Ralentissement">⏳</button>
+          <button class="tbtn small" data-action="fly" data-touch="tap" aria-label="Vol">🪽</button>
+          <button class="tbtn small" data-action="ult" data-touch="tap" aria-label="Ultime">🌪</button>
+          <button class="tbtn small hold" data-action="transformDown" data-touch="hold" aria-label="Transformation">⚡</button>
+        </div>
+        <div class="touch-primary">
+          <button class="tbtn med hold" data-action="attack" data-touch="tap" aria-label="Attaque">⚒</button>
+          <button class="tbtn med hold" data-action="heavy" data-touch="tap" aria-label="Coup lourd">🔨</button>
+          <button class="tbtn med" data-action="throw" data-touch="tap" aria-label="Lancer Mjölnir">🌀</button>
+          <button class="tbtn med" data-action="jump" data-touch="tap" aria-label="Sauter">⬆</button>
+          <button class="tbtn med" data-action="dodge" data-touch="tap" aria-label="Esquive">💨</button>
+          <button class="tbtn med" data-action="guard" data-touch="hold" aria-label="Garde">🛡</button>
+        </div>
+      </div>
+      <div class="touch-tip">Glissez pour orienter la caméra</div>
+    </div>
+
+    <!-- ============================= TITLE ============================= -->
+    <section id="titleScreen" class="overlay title-screen">
+      <div class="title-bg-glow" aria-hidden="true"></div>
+      <div class="title-wrap">
+        <div class="title-runes" aria-hidden="true"><span>ᛏ</span><span>ᚺ</span><span>ᛟ</span><span>ᚱ</span></div>
+        <div class="title-kicker">SÁRHEIM · L'ÂGE DES TEMPÊTES</div>
+        <h1 class="game-title">THOR</h1>
+        <div class="game-subtitle">LE SERMENT DU TONNERRE</div>
+        <p class="title-tagline">Les cendres de Fenrir recouvrent les terres du Nord. Reprenez Mjölnir, rallumez les braises des villages et scellez le Dévoreur avant que le Ragnarök ne s'abatte.</p>
+        <div class="title-actions">
+          <button id="startBtn" class="btn primary big" aria-label="Start">Commencer l'aventure</button>
+          <button id="newGameTitleBtn" class="btn ghost hidden">Nouvelle partie</button>
+        </div>
+        <div id="titleSaveInfo" class="title-save-info"></div>
+        <div class="title-features">
+          <div><span class="feat-glyph">⚒</span><b>Mjölnir</b><em>Lancer, rebonds & rappel</em></div>
+          <div><span class="feat-glyph">⚡</span><b>Foudre</b><em>Chaînes, colère céleste, tempête</em></div>
+          <div><span class="feat-glyph">🐺</span><b>Fenrir</b><em>Un boss en trois phases</em></div>
+          <div><span class="feat-glyph">🗺</span><b>Monde ouvert</b><em>Villages, ruines, camps & mystères</em></div>
+        </div>
+        <div class="title-controls-hint" id="titleControlsHint"></div>
+      </div>
+    </section>
+
+    <!-- ============================= PAUSE ============================= -->
+    <section id="pauseScreen" class="overlay pause-screen hidden">
+      <div class="panel pause-panel">
+        <div class="panel-kicker">LE TONNERRE ATTEND</div>
+        <h2 class="panel-title">PAUSE</h2>
+        <div class="pause-actions">
+          <button class="btn primary" id="btnResume">Reprendre</button>
+          <button class="btn" id="btnPauseMap">Carte</button>
+          <button class="btn" id="btnPauseSkills">Compétences</button>
+          <button class="btn" id="btnPauseSound">Son : Activé</button>
+          <button class="btn danger" id="btnReset">Nouvelle partie</button>
+        </div>
+        <div class="controls-grid" id="pauseControls"></div>
+        <div class="panel-note">Astuce : maintenez <b>B</b> pour charger la transformation, puis déchaînez <b>R</b> pour la Tempête du Tonnerre.</div>
+      </div>
+    </section>
+
+    <!-- ============================= MAP ============================= -->
+    <section id="mapScreen" class="overlay map-screen hidden">
+      <div class="panel map-panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-kicker">TERRES DU NORD</div>
+            <h2 class="panel-title">CARTE DE SÁRHEIM</h2>
+          </div>
+          <button class="btn small ghost" id="btnCloseMap">Fermer <span class="kbd-inline">M</span></button>
+        </div>
+        <div class="map-layout">
+          <div class="map-canvas-wrap"><canvas id="mapCanvas" width="640" height="640"></canvas></div>
+          <aside class="map-side">
+            <div class="map-legend">
+              <div><i class="lg player"></i> Thor</div>
+              <div><i class="lg village"></i> Village</div>
+              <div><i class="lg camp"></i> Camp ennemi</div>
+              <div><i class="lg ruin"></i> Ruines / Antre</div>
+              <div><i class="lg crystal"></i> Éclat de Mjölnir</div>
+              <div><i class="lg rescue"></i> Captif à libérer</div>
+            </div>
+            <div class="map-progress" id="mapProgress"></div>
+            <div class="map-note">Les éclats renforcent votre foudre. Les camps et les captifs octroient des points de compétence.</div>
+          </aside>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================= SKILLS ============================= -->
+    <section id="skillsScreen" class="overlay skills-screen hidden">
+      <div class="panel skills-panel">
+        <div class="panel-head">
+          <div>
+            <div class="panel-kicker">SANG D'ASGARD</div>
+            <h2 class="panel-title">POUVOIRS & COMPÉTENCES</h2>
+          </div>
+          <div class="skills-head-right">
+            <div class="skill-points-pill">Points : <b id="skillPointsValue">0</b></div>
+            <button class="btn small ghost" id="btnCloseSkills">Fermer <span class="kbd-inline">K</span></button>
+          </div>
+        </div>
+        <div id="skillSummary" class="skill-summary"></div>
+        <div id="skillBranches" class="skill-branches"></div>
+      </div>
+    </section>
+
+    <!-- ============================= DEATH / VICTORY ============================= -->
+    <section id="deathScreen" class="overlay result-screen hidden">
+      <div class="panel result-panel death">
+        <div class="result-glyph">☠</div>
+        <h2 class="panel-title">LES TÉNÈBRES VOUS ONT SUBMERGÉ</h2>
+        <p class="result-text">Le tonnerre gronde encore au loin. Relevez-vous, guerrier d'Asgard.</p>
+        <div class="result-actions">
+          <button class="btn primary" id="btnRespawn">Renaître à Brann</button>
+        </div>
+      </div>
+    </section>
+    <section id="victoryScreen" class="overlay result-screen hidden">
+      <div class="panel result-panel victory">
+        <div class="result-glyph">🐺</div>
+        <div class="panel-kicker">LE SERMENT EST ACCOMPLI</div>
+        <h2 class="panel-title">FENRIR EST VAINCU</h2>
+        <p class="result-text" id="victoryText">Les chaînes runiques se sont brisées et le ciel de Sárheim s'éclaircit. Les villages chanteraient votre nom jusque dans les montagnes.</p>
+        <div class="victory-stats" id="victoryStats"></div>
+        <div class="result-actions">
+          <button class="btn primary" id="btnVictoryContinue">Continuer l'exploration</button>
+          <button class="btn ghost" id="btnVictoryNew">Nouvelle partie</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================= LOADING ============================= -->
+    <div id="loadingScreen" class="loading-screen">
+      <div class="loading-rune">ᚦ</div>
+      <div class="loading-title">THOR</div>
+      <div class="loading-sub">Éveil de Sárheim…</div>
+      <div class="loading-bar"><div class="loading-fill"></div></div>
+    </div>
+  </div>
+  <script type="module" src="./game.js"></script>
+</body>
+</html>
