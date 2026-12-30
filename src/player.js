@@ -26,8 +26,10 @@ export class Player {
     this.radius = 0.55;
     this.camYaw = 1.52; this.camPitch = 0.34; this.camDist = 8.8; this.camZoom = 8.8;
     this.hp = 100; this.energy = 100; this.honor = 100; this.awakening = 0;
-    this.transformed = false; this.transformT = 0; this.overchargeT = 0; this.slowT = 0; this.ultT = 0; this.ultTick = 0;
+    this.transformed = false; this.transformT = 0; this.transformPow = 1; this.overchargeT = 0; this.slowT = 0; this.ultT = 0; this.ultTick = 0;
     this.charging = false; this.chargeP = 0;
+    this.overchargeCharging = false; this.overchargeP = 0; this.overchargePow = 1;
+    this.aimTarget = null;
     this.cd = { bolt: 0, sky: 0, slam: 0, overcharge: 0, slow: 0, teleport: 0, dash: 0 };
     this.action = null; this.combo = 0; this.comboT = 0;
     this.grounded = true; this.flying = false;
@@ -63,15 +65,20 @@ export class Player {
   }
   cdRatio(name) { const m = this.cdMax(name); return m > 0 ? clamp(1 - this.cd[name] / m, 0, 1) : 1; }
   // called by game when honour changes
-  get damageMult() { return (1 + 0.18 * this.skillRank('marteau', 'power')) * (this.transformed ? 1.6 : 1); }
+  get transformPowerMul() { return 1.35 + 0.65 * clamp(this.transformPow, 0, 1); }
+  get damageMult() { return (1 + 0.18 * this.skillRank('marteau', 'power')) * (this.transformed ? this.transformPowerMul : 1); }
+  get overchargeDamageMul() { return this.overchargeT > 0 ? 1.15 + 0.15 * clamp(this.overchargePow, 0, 1) : 1; }
+  get overchargeHammerMul() { return this.overchargeT > 0 ? 1.07 + 0.08 * clamp(this.overchargePow, 0, 1) : 1; }
   get currentSpeed() { return Math.hypot(this.vx, this.vz); }
 
   resetAt(x, z) {
     this.x = x; this.z = z; this.y = surfaceHeight(x, z);
     this.vx = this.vy = this.vz = 0; this.yaw = Math.PI + 0.2;
     this.action = null; this.combo = 0; this.comboT = 0; this.charging = false; this.chargeP = 0;
+    this.overchargeCharging = false; this.overchargeP = 0; this.overchargePow = 1;
     this.grounded = true; this.flying = false; this.invulnT = 1.2; this.hitStun = 0; this.dashT = 0; this.parryT = 0; this.parryCd = 0;
-    this.transformed = false; this.transformT = 0; this.overchargeT = 0; this.slowT = 0; this.ultT = 0;
+    this.transformed = false; this.transformT = 0; this.transformPow = 1; this.overchargeT = 0; this.slowT = 0; this.ultT = 0;
+    this.aimTarget = null;
     this.deadT = 0;
     if (this.hammer.state !== 'held' && !this.unworthy) {
       this.game.scene.remove(this.hammerMesh); this.rig.hammerMount.add(this.hammerMesh);
@@ -93,6 +100,11 @@ export class Player {
   }
 
   faceAim() { this.yaw = normAngle(this.camYaw + Math.PI); }
+  updateAimTarget() {
+    if (!this.alive || this.unworthy || this.hammer.state !== 'held' || this.game.over) { this.aimTarget = null; return; }
+    const cf = this.camForward;
+    this.aimTarget = this.game.findTargetInCone(this.x, this.z, cf.x, cf.z, 36, 0.78, true) || null;
+  }
   syncGroup() {
     this.group.position.set(this.x, this.y, this.z);
     this.group.rotation.y = this.yaw;
@@ -102,6 +114,7 @@ export class Player {
   update(dt, time) {
     const g = this.game, inp = g.input, r = this.rig;
     this.updateCameraInput(dt);
+    this.updateAimTarget();
     // cooldowns & timers
     for (const k in this.cd) this.cd[k] = Math.max(0, this.cd[k] - dt);
     this.comboT -= dt; if (this.comboT <= 0) this.combo = 0;
@@ -116,6 +129,7 @@ export class Player {
       if (this.ultT <= 0) { this.ultT = 0; g.say('La tempête s’apaise.'); }
     }
     if (this.chargeP > 0 && !this.charging) this.chargeP = 0;
+    if (this.overchargeP > 0 && !this.overchargeCharging) this.overchargeP = 0;
 
     // movement intent
     const mv = inp.getMove();
@@ -130,6 +144,11 @@ export class Player {
       this.chargeP = Math.min(1, this.chargeP + dt / 1.15);
       this.fxAcc += dt;
       if (this.chargeP >= 1) this.releaseCharge(true);
+    }
+    if (this.overchargeCharging) {
+      this.overchargeP = Math.min(1, this.overchargeP + dt / 1.1);
+      this.fxAcc += dt;
+      if (this.overchargeP >= 1) this.releaseOverchargeCharge(true);
     }
 
     // action progression
@@ -162,7 +181,7 @@ export class Player {
       else if (this.action.type === 'light') maxSp *= 0.5;
       else if (this.action.type === 'throw') maxSp *= 0.65;
     }
-    if (this.charging) maxSp *= 0.4;
+    if (this.charging || this.overchargeCharging) maxSp *= 0.4;
     if (this.hitStun > 0) maxSp = 0;
     if (this.dashT > 0) { /* dash overrides */ }
     else if (this.hitStun > 0) { const k = Math.exp(-4 * dt); this.vx *= k; this.vz *= k; }
@@ -172,9 +191,9 @@ export class Player {
       this.vz = damp(this.vz, iz * maxSp, lambda, dt);
     }
     // facing
-    if (this.dashT <= 0 && !this.action && this.hitStun <= 0 && hasInput && !this.charging) {
+    if (this.dashT <= 0 && !this.action && this.hitStun <= 0 && hasInput && !this.charging && !this.overchargeCharging) {
       this.yaw = dampAngle(this.yaw, Math.atan2(ix, iz), 12, dt);
-    } else if (this.charging) {
+    } else if (this.charging || this.overchargeCharging) {
       this.yaw = dampAngle(this.yaw, normAngle(this.camYaw + Math.PI), 8, dt);
     }
 
@@ -248,13 +267,14 @@ export class Player {
     this.ambientFx(dt, time);
     this.syncGroup();
     // glows
-    const auraOn = this.transformed || this.overchargeT > 0 || this.ultT > 0 || this.charging;
-    this.auraLight.intensity = damp(this.auraLight.intensity, this.ultT > 0 ? 26 : this.transformed ? 15 : this.overchargeT > 0 ? 8 : this.charging ? 4 + this.chargeP * 8 : 0, 8, dt);
+    const chargeAmt = this.charging ? this.chargeP : this.overchargeP;
+    const auraOn = this.transformed || this.overchargeT > 0 || this.ultT > 0 || this.charging || this.overchargeCharging;
+    this.auraLight.intensity = damp(this.auraLight.intensity, this.ultT > 0 ? 26 : this.transformed ? 10 + 8 * this.transformPow : this.overchargeT > 0 ? 8 : (this.charging || this.overchargeCharging) ? 4 + chargeAmt * 8 : 0, 8, dt);
     this.auraLight.color.set(this.ultT > 0 ? '#ffe2a0' : this.transformed ? '#7fd8ff' : '#a5e8ff');
     this.hammerRig.glowMat.emissiveIntensity = this.transformed || this.ultT > 0 ? 3.2 : 1.4 + 0.3 * Math.sin(time * 3);
     this.hammerRig.glowMat.emissive.set(this.transformed || this.ultT > 0 ? '#e6f8ff' : '#66d6ff');
     if (auraOn && Math.random() < 0.6) this.auraLight.intensity *= 0.9 + Math.random() * 0.2;
-    g.audio.charging = this.charging; g.audio.chargeP = this.chargeP;
+    g.audio.charging = this.charging || this.overchargeCharging; g.audio.chargeP = chargeAmt;
   }
 
   updateIdle(dt, time) {
@@ -311,8 +331,9 @@ export class Player {
       r.legL.rotation.x = -0.25; r.legR.rotation.x = 0.28; r.kneeL.rotation.x = 0.35; r.kneeR.rotation.x = 0.3;
     }
     // charging pose
-    if (this.charging) {
-      const sh = Math.sin(time * 38) * 0.035 * this.chargeP;
+    if (this.charging || this.overchargeCharging) {
+      const cp = this.charging ? this.chargeP : this.overchargeP;
+      const sh = Math.sin(time * 38) * 0.035 * cp;
       r.body.position.y = -0.12; r.body.rotation.x = -0.08 + sh;
       r.armR.rotation.x = -2.35 + sh; r.armR.rotation.z = 0.45; r.armL.rotation.x = -2.05 - sh; r.armL.rotation.z = -0.5;
       r.elbowR.rotation.x = -0.5; r.elbowL.rotation.x = -0.65;
@@ -360,7 +381,7 @@ export class Player {
       }
     }
     // passive aura poses
-    if (!a && !this.charging && !this.parryT && !flying) {
+    if (!a && !this.charging && !this.overchargeCharging && !this.parryT && !flying) {
       if (this.transformed || this.ultT > 0) {
         const t = this.ultT > 0 ? 1 : 0.55;
         r.armR.rotation.z += 0.26 * t; r.armL.rotation.z -= 0.26 * t; r.head.rotation.x = -0.08 * t;
@@ -401,13 +422,12 @@ export class Player {
   throwHammer() {
     const g = this.game, h = this.hammer;
     if (this.unworthy) { g.audio.fail(); g.say('Mjölnir reste sourd à vos appels.'); return; }
-    if (h.state === 'flying' || h.state === 'returning') { this.recallHammer(); return; }
-    if (h.state !== 'held') return;
+    if (h.state !== 'held') { this.recallHammer(); return; }
     if (this.action && this.action.type !== 'light') return;
     if (this.action && !this.action.didHit) return;
     this.faceAim();
     const cf = this.camForward;
-    const aim = g.findTargetInCone(this.x, this.z, cf.x, cf.z, 34, 0.6, true);
+    const aim = (this.aimTarget && !this.aimTarget.dead) ? this.aimTarget : g.findTargetInCone(this.x, this.z, cf.x, cf.z, 36, 0.78, true);
     const ox = this.x + cf.x * 0.8 + Math.cos(this.yaw) * 0.35, oy = this.y + 1.55, oz = this.z + cf.z * 0.8 - Math.sin(this.yaw) * 0.35;
     this.detachHammer();
     h.state = 'flying'; h.target = aim; h.hitSet.clear(); h.bouncesLeft = 1 + this.skillRank('marteau', 'bounce'); h.groundBounce = 0; h.travel = 0; h.timer = 0; h.autoReturn = 0;
@@ -425,23 +445,30 @@ export class Player {
   recallHammer() {
     const g = this.game, h = this.hammer;
     if (this.unworthy) { g.audio.fail(); return; }
-    if (h.state === 'flying') {
-      h.state = 'returning'; h.target = null; h.bouncesLeft = 0; g.audio.whoosh();
-      g.fx.ringDust({ x: h.pos.x, y: h.pos.y, z: h.pos.z }, 1.2, '#bfe9ff', 6);
-      g.fx.spark(h.pos, 8, { color: '#bfe9ff', speed: 4 });
+    if (h.state !== 'flying' && h.state !== 'ground') return;
+    const fromGround = h.state === 'ground';
+    h.state = 'returning'; h.target = null; h.bouncesLeft = 0; h.autoReturn = 0; h._retT = 0;
+    g.audio.whoosh();
+    g.fx.ringDust({ x: h.pos.x, y: h.pos.y, z: h.pos.z }, fromGround ? 1.8 : 1.2, '#bfe9ff', 6);
+    g.fx.spark(h.pos, fromGround ? 12 : 8, { color: '#bfe9ff', speed: 4 });
+    if (fromGround) {
+      g.fx.bolt({ x: h.pos.x, y: h.pos.y + 18, z: h.pos.z }, { x: h.pos.x, y: h.pos.y + 0.3, z: h.pos.z }, { color: '#bfe9ff', life: 0.2, branches: 1, flash: 60 });
+      g.audio.thunder(0.25);
     }
   }
   updateHammer(dt, time) {
     const g = this.game, h = this.hammer;
-    if (h.state === 'held' || h.state === 'ground') {
-      if (h.state === 'ground') { this.hammerMesh.position.y = h.pos.y + Math.sin(time * 2) * 0.04; }
+    if (h.state === 'held') return;
+    if (h.state === 'ground') {
+      this.hammerMesh.position.y = h.pos.y + Math.sin(time * 2) * 0.04;
+      if (!this.unworthy && Math.random() < dt * 6) g.fx.spark({ x: h.pos.x, y: h.pos.y + 0.15, z: h.pos.z }, 1, { color: '#8fe6ff', speed: 1.2, life: 0.5 });
       return;
     }
     const prev = _v2.copy(h.pos);
     if (h.state === 'flying') {
       h.timer += dt;
       // retarget if target died
-      if (h.target && h.target.dead) { h.target = null; h.autoReturn = 0.25; }
+      if (h.target && h.target.dead) h.target = null;
       if (h.target) {
         const ty = h.target.y + (h.target.isBoss ? 2.9 : 1.25);
         _v.set(h.target.x - h.pos.x, ty - h.pos.y, h.target.z - h.pos.z);
@@ -449,7 +476,7 @@ export class Player {
         if (dist > 0.01) _v.multiplyScalar(42 / dist);
         h.vel.lerp(_v, 1 - Math.exp(-10 * dt));
       } else {
-        if (h.autoReturn <= 0) h.vel.y -= 10.5 * dt;
+        h.vel.y -= 10.5 * dt;
         h.vel.multiplyScalar(Math.exp(-0.35 * dt));
       }
       h.pos.addScaledVector(h.vel, dt);
@@ -470,7 +497,7 @@ export class Player {
       }
       if (hit) {
         h.hitSet.add(hit);
-        const dmg = Math.round(30 * (1 + 0.12 * this.skillRank('marteau', 'bounce')) * (this.transformed ? 1.5 : 1) * (this.overchargeT > 0 ? 1.15 : 1));
+        const dmg = Math.round(30 * (1 + 0.12 * this.skillRank('marteau', 'bounce')) * (this.transformed ? this.transformPowerMul : 1) * this.overchargeHammerMul);
         const nx = hit.x - prev.x || 1, nz = hit.z - prev.z || 1, nl = Math.hypot(nx, nz) || 1;
         hit.takeDamage(dmg, { heavy: true, breakGuard: true, knock: 8, stagger: 0.6, fromX: h.pos.x, fromZ: h.pos.z, dirX: nx / nl, dirZ: nz / nl, color: '#ffe0a0', lightning: this.transformed, cls: hit.isBoss ? 'crit' : '', label: '' });
         this.addAwakening(5);
@@ -487,11 +514,11 @@ export class Player {
             const d = Math.hypot(g.boss.x - hit.x, g.boss.z - hit.z); if (d < best + 6) next = g.boss;
           }
         }
-        if (next) { h.target = next; h.bouncesLeft--; h.autoReturn = 0.4; h.vel.multiplyScalar(0.92); }
-        else { h.target = null; h.autoReturn = 0.34; }
+        if (next) { h.target = next; h.bouncesLeft--; h.vel.multiplyScalar(0.92); }
+        else { h.target = null; }
         if (h.bouncesLeft < 0) h.bouncesLeft = 0;
       }
-      // ground collision
+      // ground collision: one last bounce, then Mjölnir stays planted until recalled by the player
       const gy = surfaceHeight(h.pos.x, h.pos.z) + 0.3;
       if (h.pos.y <= gy) {
         h.pos.y = gy;
@@ -500,11 +527,19 @@ export class Player {
           g.fx.dustBurst({ x: h.pos.x, y: gy - 0.25, z: h.pos.z }, 7, { radius: 0.9, speed: 3 });
           g.fx.shockwave({ x: h.pos.x, y: gy - 0.3, z: h.pos.z }, 2.4, '#8fe6ff', { life: 0.35 });
           g.audio.impact(0.55);
-        } else { h.state = 'returning'; h.target = null; }
+        } else {
+          h.state = 'ground'; h.target = null; h.vel.set(0, 0, 0);
+          this.hammerMesh.position.copy(h.pos); this.hammerMesh.rotation.set(0.1, rand(TAU), Math.PI / 2);
+          g.fx.dustBurst({ x: h.pos.x, y: gy - 0.25, z: h.pos.z }, 5, { radius: 0.7, speed: 2 });
+          g.audio.impact(0.35);
+        }
       }
-      if (h.autoReturn > 0) { h.autoReturn -= dt; if (h.autoReturn <= 0) { h.state = 'returning'; h.target = null; g.audio.whoosh(); } }
-      if (h.travel > 42 || h.timer > 3.2) { h.state = 'returning'; h.target = null; }
-      if (h.state === 'returning') { h.vel.set(0, 0, 0); }
+      // No automatic return: Mjölnir lies where it lands or flies until C / RAPPEL is pressed again.
+      if (h.timer > 2.6) { h.target = null; const k = Math.exp(-2.4 * dt); h.vel.x *= k; h.vel.z *= k; }
+      if (h.state === 'flying' && h.timer > 12) {
+        h.pos.y = surfaceHeight(h.pos.x, h.pos.z) + 0.3; h.vel.set(0, 0, 0); h.state = 'ground'; h.target = null;
+        this.hammerMesh.position.copy(h.pos); this.hammerMesh.rotation.set(0.1, rand(TAU), Math.PI / 2);
+      }
     } else if (h.state === 'returning') {
       const tx = this.x, ty = this.y + 1.45, tz = this.z;
       _v.set(tx - h.pos.x, ty - h.pos.y, tz - h.pos.z);
@@ -537,11 +572,11 @@ export class Player {
   /* ============================ COMBAT =============================== */
   startAction(type, dur, hitT, combo = 0) {
     this.action = { type, t: 0, dur, hitT, didHit: false, hitSet: new Set(), combo };
-    this.charging = false; this.chargeP = 0; this.game.audio.charging = false;
+    this.charging = false; this.chargeP = 0; this.overchargeCharging = false; this.overchargeP = 0; this.game.audio.charging = false;
   }
   lightAttack() {
     if (this.unworthy && false) return;
-    if (this.charging) { this.charging = false; this.chargeP = 0; }
+    if (this.charging || this.overchargeCharging) this.cancelCharges();
     if (this.action) {
       if (this.action.type === 'light' && this.action.didHit && this.action.t < this.action.dur && this.combo < 3) { this.startLight(this.combo + 1); }
       return;
@@ -693,7 +728,7 @@ export class Player {
     const target = this.boltTargeting();
     g.audio.zap();
     const from = { x: this.x + Math.sin(this.yaw) * 0.5, y: this.y + 2.2, z: this.z + Math.cos(this.yaw) * 0.5 };
-    const dmg = Math.round(27 * (1 + 0.15 * this.skillRank('foudre', 'sky')) * (this.transformed ? 1.5 : 1) * (this.overchargeT > 0 ? 1.3 : 1));
+    const dmg = Math.round(27 * (1 + 0.15 * this.skillRank('foudre', 'sky')) * (this.transformed ? this.transformPowerMul : 1) * this.overchargeDamageMul);
     if (!target) {
       const cf = this.camForward, px = this.x + cf.x * 9, pz = this.z + cf.z * 9, py = surfaceHeight(px, pz);
       g.fx.bolt(from, { x: px, y: py + 0.2, z: pz }, { color: '#a9e4ff', life: 0.25, branches: 2, columnHeight: 22, columnRadius: 0.7, sparkCount: 12, flash: 90 });
@@ -743,31 +778,66 @@ export class Player {
       g.fx.bolt({ x: px + rand(-2, 2), y: py + 75, z: pz + rand(-2, 2) }, { x: px, y: py + 0.2, z: pz }, { color: '#c4efff', life: 0.34, branches: 3, columnHeight: 75, columnRadius: 1.4, sparkCount: 26, flash: 180 });
       g.fx.shockwave({ x: px, y: py, z: pz }, radius * 1.1, '#9fe6ff', { life: 0.55 });
       g.fx.crater({ x: px, y: py, z: pz }, 2.0); g.fx.ringDust({ x: px, y: py, z: pz }, radius * 0.7, '#c4b39a', 14);
-      const dmg = Math.round(44 * (1 + 0.15 * this.skillRank('foudre', 'sky')) * (this.transformed ? 1.5 : 1) * (this.overchargeT > 0 ? 1.3 : 1));
+      const dmg = Math.round(44 * (1 + 0.15 * this.skillRank('foudre', 'sky')) * (this.transformed ? this.transformPowerMul : 1) * this.overchargeDamageMul);
       for (const e of g.enemies) { if (!e.dead && Math.hypot(e.x - px, e.z - pz) < radius + e.radius) { e.takeDamage(dmg, { lightning: true, heavy: true, breakGuard: true, launch: 6, stagger: 1.1, knock: 9, fromX: px, fromZ: pz, color: '#9fe6ff' }); this.addAwakening(7); } }
       const b = g.boss; if (b && b.aggro && !b.dead && Math.hypot(b.x - px, b.z - pz) < radius + b.radius) b.takeDamage(Math.round(dmg * 1.15), { lightning: true, heavy: true, stagger: 0.9, color: '#9fe6ff', cls: 'crit' });
       g.world.pushProps(px, pz, radius, 8, 0.5); g.addShake(0.6); g.audio.impact(1.3);
     }, false);
     this.addAwakening(6);
   }
-  castOvercharge() {
+  startOverchargeCharge() {
+    const g = this.game;
+    if (!this.alive) return;
+    if (this.overchargeCharging) return;
+    if (this.cd.overcharge > 0) { g.audio.fail(); return; }
+    if (this.overchargeT > 0) { g.say('La surcharge est déjà active.'); return; }
+    const r = this.skillRank('foudre', 'overcharge');
+    const cost = Math.max(8, 20 - 3 * r);
+    if (!this.requireWorthy(cost)) return;
+    if (this.charging) { this.charging = false; this.chargeP = 0; }
+    if (this.action && this.action.type !== 'slam') this.action = null;
+    this.overchargeCharging = true; this.overchargeP = 0; this.flying = false;
+    g.audio.charging = true; g.audio.chargeStrike(0.1);
+  }
+  releaseOverchargeCharge(auto = false) {
+    const g = this.game;
+    if (!this.overchargeCharging) return;
+    const p = this.overchargeP;
+    this.overchargeCharging = false; this.overchargeP = 0; g.audio.charging = false;
+    if (!auto && p < 0.22) {
+      g.audio.fail();
+      g.say('Maintenez le bouton pour charger la Surcharge, puis relâchez pour libérer la foudre.');
+      if (g.ui) g.ui.toast('Maintenez pour charger la Surcharge', 'energy');
+      return;
+    }
+    this.castOvercharge(Math.max(0.25, p));
+  }
+  cancelCharges() {
+    this.charging = false; this.chargeP = 0;
+    this.overchargeCharging = false; this.overchargeP = 0;
+    if (this.game && this.game.audio) this.game.audio.charging = false;
+  }
+  castOvercharge(charge = 1) {
     const g = this.game;
     if (this.cd.overcharge > 0) return;
     if (this.overchargeT > 0) { g.say('La surcharge est déjà active.'); return; }
     const r = this.skillRank('foudre', 'overcharge');
     const cost = Math.max(8, 20 - 3 * r);
     if (!this.requireWorthy(cost)) return;
+    const c = clamp(charge, 0.25, 1);
+    this.overchargePow = c;
     this.energy -= cost; this.cd.overcharge = this.cdMax('overcharge');
-    this.overchargeT = 8 + 2 * r;
+    // Une charge complète prolonge et renforce la Surcharge ; un relâchement précoce reste utile mais plus bref.
+    this.overchargeT = 8 + 2 * r + 4 * c;
     const p = { x: this.x, y: this.y, z: this.z };
-    g.fx.bolt({ x: this.x + 3, y: this.y + 40, z: this.z - 2 }, { x: this.x, y: this.y + 1.8, z: this.z }, { color: '#9fe6ff', life: 0.25, branches: 2, columnHeight: 40, columnRadius: 0.9, sparkCount: 16, flash: 110 });
-    g.fx.shockwave(p, 4.2, '#9fe6ff', { life: 0.45 });
-    g.fx.ringDust(p, 2.6, '#bfe9ff', 10);
-    g.fx.spark({ x: this.x, y: this.y + 1.4, z: this.z }, 22, { color: '#9fe6ff', speed: 5 });
-    g.audio.zap(); g.audio.thunder(0.5); g.addShake(0.25);
+    g.fx.bolt({ x: this.x + 3, y: this.y + 40, z: this.z - 2 }, { x: this.x, y: this.y + 1.8, z: this.z }, { color: '#9fe6ff', life: 0.25, branches: 2, columnHeight: 40, columnRadius: 0.9 + 0.4 * c, sparkCount: Math.round(14 + 10 * c), flash: 100 + 70 * c });
+    g.fx.shockwave(p, 3.0 + 2.4 * c, '#9fe6ff', { life: 0.45 });
+    g.fx.ringDust(p, 1.8 + 1.6 * c, '#bfe9ff', Math.round(8 + 8 * c));
+    g.fx.spark({ x: this.x, y: this.y + 1.4, z: this.z }, Math.round(14 + 14 * c), { color: '#9fe6ff', speed: 4 + 2 * c });
+    g.audio.zap(); g.audio.thunder(0.35 + 0.35 * c); g.addShake(0.15 + 0.25 * c);
     g.say('Surcharge — la foudre crépite autour de Mjölnir !');
-    g.ui.toast(`Surcharge active · ${Math.ceil(this.overchargeT)} s`, 'energy');
-    this.addAwakening(8);
+    g.ui.toast(`Surcharge active · ${Math.ceil(this.overchargeT)} s · puissance ${Math.round(c * 100)} %`, 'energy');
+    this.addAwakening(5 + 5 * c);
   }
   castSlow() {
     const g = this.game;
@@ -825,14 +895,14 @@ export class Player {
     const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
     this.dashDirX = dx; this.dashDirZ = dz; this.yaw = Math.atan2(dx, dz);
     this.dashT = 0.2 + 0.04 * this.skillRank('mobilite', 'guard'); this.cd.dash = this.cdMax('dash'); this.invulnT = Math.max(this.invulnT, 0.28);
-    this.action = null; this.charging = false;
+    this.action = null; this.cancelCharges();
     g.audio.whoosh(); g.fx.dustBurst({ x: this.x, y: this.y + 0.1, z: this.z }, 6, { speed: 2.2 });
     this.addAwakening(1);
   }
   startParry() {
     const g = this.game;
     if (this.parryCd > 0) return;
-    this.parryT = 0.42; this.parryCd = 0.85; this.charging = false;
+    this.parryT = 0.42; this.parryCd = 0.85; this.cancelCharges();
     g.audio.chargeStrike(0.1);
     g.fx.spark({ x: this.x + Math.sin(this.yaw) * 0.9, y: this.y + 1.4, z: this.z + Math.cos(this.yaw) * 0.9 }, 5, { color: '#ffe2a0', speed: 2.5, life: 0.25 });
   }
@@ -859,6 +929,7 @@ export class Player {
     if (!this.requireWorthy(0)) return;
     if (this.charging) return;
     if (this.action && this.action.type !== 'slam') this.action = null;
+    if (this.overchargeCharging) { this.overchargeCharging = false; this.overchargeP = 0; }
     this.charging = true; this.chargeP = 0; this.flying = false;
     g.audio.charging = true;
   }
@@ -873,26 +944,31 @@ export class Player {
   }
   activateTransform() {
     const g = this.game;
+    // A longer hold unleashes a stronger, longer Éveil (from 35 % to 100 % power).
+    const pow = clamp(this.chargeP, 0.35, 1);
+    this.transformPow = pow;
     this.energy = Math.max(0, this.energy - 35);
-    this.transformed = true; this.transformT = 18; this.invulnT = Math.max(this.invulnT, 0.8); this.flying = false;
+    this.transformed = true; this.transformT = 10 + 14 * pow; this.invulnT = Math.max(this.invulnT, 0.6 + 0.5 * pow); this.flying = false;
     const p = { x: this.x, y: this.y, z: this.z };
-    g.fx.bolt({ x: this.x + 4, y: this.y + 65, z: this.z - 2 }, { x: this.x, y: this.y + 2, z: this.z }, { color: '#d9f4ff', life: 0.45, branches: 4, columnHeight: 65, columnRadius: 1.8, sparkCount: 34, flash: 220 });
-    g.fx.bolt({ x: this.x - 6, y: this.y + 65, z: this.z + 3 }, { x: this.x, y: this.y + 1.5, z: this.z }, { color: '#9fe6ff', life: 0.36, branches: 2, flash: 100, column: false });
-    g.fx.shockwave(p, 10.5, '#bfe9ff', { life: 0.75 });
-    g.fx.shockwave(p, 7, '#ffe0a0', { life: 0.6, delay: 0.1 });
-    g.fx.ringDust(p, 6.5, '#c9d9e2', 26);
-    g.fx.crater(p, 2.5);
-    for (const e of g.enemies) { if (!e.dead && Math.hypot(e.x - this.x, e.z - this.z) < 8.5) e.takeDamage(18, { launch: 6, stagger: 1.0, knock: 12, fromX: this.x, fromZ: this.z, color: '#bfe9ff' }); }
-    const b = g.boss; if (b && b.aggro && !b.dead && Math.hypot(b.x - this.x, b.z - this.z) < 9.5) b.takeDamage(26, { lightning: true, stagger: 0.5, color: '#bfe9ff', cls: 'crit' });
-    g.world.pushProps(this.x, this.z, 9, 12, 0.6);
-    g.addShake(0.95); g.audio.transformBurst();
-    g.ui.banner('ÉVEIL DU TONNERRE', 'Les runes s’embrasent en vous', 'storm');
-    g.say('L’Éveil du Tonnerre — Mjölnir s’embrase !');
+    const burstR = 7.5 + 4.2 * pow;
+    g.fx.bolt({ x: this.x + 4, y: this.y + 65, z: this.z - 2 }, { x: this.x, y: this.y + 2, z: this.z }, { color: '#d9f4ff', life: 0.45, branches: 4, columnHeight: 65, columnRadius: 1.5 + pow * 0.7, sparkCount: Math.round(24 + pow * 16), flash: 160 + pow * 90 });
+    g.fx.bolt({ x: this.x - 6, y: this.y + 65, z: this.z + 3 }, { x: this.x, y: this.y + 1.5, z: this.z }, { color: '#9fe6ff', life: 0.36, branches: 2, flash: 80 + pow * 40, column: false });
+    g.fx.shockwave(p, burstR, '#bfe9ff', { life: 0.75 });
+    g.fx.shockwave(p, burstR * 0.68, '#ffe0a0', { life: 0.6, delay: 0.1 });
+    g.fx.ringDust(p, burstR * 0.62, '#c9d9e2', Math.round(18 + pow * 14));
+    g.fx.crater(p, 1.8 + pow * 1.2);
+    const blastDmg = Math.round(12 + 12 * pow);
+    for (const e of g.enemies) { if (!e.dead && Math.hypot(e.x - this.x, e.z - this.z) < burstR + e.radius * 0.4) e.takeDamage(blastDmg, { launch: 5 + 2 * pow, stagger: 1.0, knock: 9 + 4 * pow, fromX: this.x, fromZ: this.z, color: '#bfe9ff' }); }
+    const b = g.boss; if (b && b.aggro && !b.dead && Math.hypot(b.x - this.x, b.z - this.z) < burstR + 1.0) b.takeDamage(Math.round(18 + 14 * pow), { lightning: true, stagger: 0.5, color: '#bfe9ff', cls: 'crit' });
+    g.world.pushProps(this.x, this.z, burstR, 8 + 6 * pow, 0.6);
+    g.addShake(0.7 + 0.5 * pow); g.audio.transformBurst();
+    g.ui.banner('ÉVEIL DU TONNERRE', `Les runes s’embrasent en vous · ${Math.round(pow * 100)} %`, 'storm');
+    g.say(`L’Éveil du Tonnerre — Mjölnir s’embrase à ${Math.round(pow * 100)} % !`);
     this.addAwakening(10);
   }
   endTransform(expired = true) {
     if (!this.transformed) return;
-    this.transformed = false; this.transformT = 0;
+    this.transformed = false; this.transformT = 0; this.transformPow = 1;
     const g = this.game, p = { x: this.x, y: this.y, z: this.z };
     g.fx.shockwave(p, 6, '#bfe9ff', { life: 0.5 });
     g.fx.spark({ x: this.x, y: this.y + 1.4, z: this.z }, 20, { color: '#bfe9ff', speed: 6, grav: -1 });
@@ -935,7 +1011,7 @@ export class Player {
       const ty = t.y + (t.isBoss ? 2.9 : 1.25);
       g.fx.bolt({ x: t.x + rand(-3, 3), y: ty + 65, z: t.z + rand(-3, 3) }, { x: t.x, y: ty, z: t.z }, { color: '#ffe6b0', life: 0.3, branches: 2, columnHeight: 65, columnRadius: 1.0, sparkCount: 14, flash: 110 });
       g.fx.shockwave({ x: t.x, y: t.y, z: t.z }, 3.4, '#ffe6b0', { life: 0.4 });
-      const dmg = Math.round(28 * (1 + 0.15 * this.skillRank('foudre', 'sky')) * (this.transformed ? 1.3 : 1));
+      const dmg = Math.round(28 * (1 + 0.15 * this.skillRank('foudre', 'sky')) * (this.transformed ? 1 + 0.3 * this.transformPow : 1));
       t.takeDamage(dmg, { lightning: true, heavy: true, stagger: 0.5, knock: 6, fromX: t.x, fromZ: t.z + 0.01, color: '#ffe6b0', cls: t.isBoss ? 'crit' : '' });
       g.audio.thunder(0.4); g.addShake(0.2);
     }
@@ -954,7 +1030,7 @@ export class Player {
     if (this.ultT > 0) dmg *= 0.4;
     dmg = Math.max(1, Math.round(dmg));
     this.hp = Math.max(0, this.hp - dmg);
-    this.invulnT = 0.6; this.hitStun = 0.26; this.charging = false; this.chargeP = 0; g.audio.charging = false;
+    this.invulnT = 0.6; this.hitStun = 0.26; this.charging = false; this.chargeP = 0; this.overchargeCharging = false; this.overchargeP = 0; g.audio.charging = false;
     if (this.action && this.action.type !== 'slam') this.action = null;
     let dx = this.x - (opts.x ?? this.x - 1), dz = this.z - (opts.z ?? this.z - 1);
     const dl = Math.hypot(dx, dz) || 1; dx /= dl; dz /= dl;
@@ -967,7 +1043,7 @@ export class Player {
     g.fx.spark({ x: this.x, y: this.y + 1.3, z: this.z }, 8, { color: '#ff7a6a', speed: 5 });
     g.fx.dustBurst({ x: this.x, y: this.y + 0.3, z: this.z }, 4, { color: '#b09a86' });
     if (this.hp <= 0) {
-      this.flying = false; this.transformed = false; this.overchargeT = 0; this.ultT = 0; this.charging = false;
+      this.flying = false; this.transformed = false; this.transformPow = 1; this.overchargeT = 0; this.ultT = 0; this.charging = false; this.overchargeCharging = false; this.overchargeP = 0;
       g.fx.shockwave({ x: this.x, y: this.y, z: this.z }, 5, '#ffb06a', { life: 0.5 });
       g.fx.ringDust({ x: this.x, y: this.y, z: this.z }, 3, '#b7a58d', 12);
     }
@@ -976,10 +1052,10 @@ export class Player {
   reviveAt(x, z) {
     this.x = x; this.z = z; this.y = surfaceHeight(x, z);
     this.hp = this.maxHp; this.energy = this.maxEnergy; this.awakening = Math.max(this.awakening, 20);
-    this.transformed = false; this.transformT = 0; this.overchargeT = 0; this.slowT = 0; this.ultT = 0; this.charging = false; this.chargeP = 0;
+    this.transformed = false; this.transformT = 0; this.transformPow = 1; this.overchargeT = 0; this.overchargePow = 1; this.slowT = 0; this.ultT = 0; this.charging = false; this.chargeP = 0; this.overchargeCharging = false; this.overchargeP = 0;
     this.vx = this.vy = this.vz = 0; this.flying = false; this.grounded = true; this.invulnT = 1.8; this.action = null; this.dashT = 0; this.hitStun = 0;
     this.yaw = 2.4; this.camYaw = 1.52; this.camPitch = 0.34;
-    if (this.hammer.state === 'flying' || this.hammer.state === 'returning') { this.attachHammer(); }
+    if (this.hammer.state === 'flying' || this.hammer.state === 'returning' || (this.hammer.state === 'ground' && !this.unworthy)) { this.attachHammer(); }
     this.syncGroup();
   }
 
@@ -990,10 +1066,11 @@ export class Player {
     const step = 0.055;
     while (this.fxAcc > step) {
       this.fxAcc -= step;
-      if (this.charging) {
-        const a = rand(TAU), r = rand(1.4, 2.4);
-        fx.trail({ x: this.x + Math.cos(a) * r, y: this.y + rand(0.6, 2.4), z: this.z + Math.sin(a) * r }, '#9fe6ff', 1, 0.6);
-        if (this.chargeP > 0.7 && Math.random() < 0.25) fx.bolt({ x: this.x + rand(-1.2, 1.2), y: this.y + 1.5, z: this.z + rand(-1.2, 1.2) }, { x: this.x + rand(-1.4, 1.4), y: this.y + 2.6, z: this.z + rand(-1.4, 1.4) }, { color: '#bfe9ff', life: 0.12, column: false, sparks: false, flash: false, jag: 0.3 });
+      if (this.charging || this.overchargeCharging) {
+        const cp = this.charging ? this.chargeP : this.overchargeP;
+        const a = rand(TAU), r = rand(1.2, 2.4);
+        fx.trail({ x: this.x + Math.cos(a) * r, y: this.y + rand(0.6, 2.4), z: this.z + Math.sin(a) * r }, this.overchargeCharging ? '#c8f3ff' : '#9fe6ff', 1, 0.6);
+        if (cp > 0.55 && Math.random() < 0.25 + cp * 0.2) fx.bolt({ x: this.x + rand(-1.2, 1.2), y: this.y + 1.5, z: this.z + rand(-1.2, 1.2) }, { x: this.x + rand(-1.4, 1.4), y: this.y + 2.6, z: this.z + rand(-1.4, 1.4) }, { color: '#bfe9ff', life: 0.12, column: false, sparks: false, flash: false, jag: 0.3 });
       }
       if (this.transformed) {
         const a = rand(TAU), r = rand(0.5, 1.1);

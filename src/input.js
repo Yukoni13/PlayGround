@@ -1,9 +1,9 @@
 // Unified keyboard / mouse / touch input.
 const KEY_ACTIONS = {
   KeyJ: 'attack', KeyL: 'heavy', KeyG: 'slam', KeyC: 'throw', KeyR: 'recall', KeyV: 'dash', KeyQ: 'teleport',
-  KeyF: 'bolt', KeyH: 'skystrike', KeyB: 'overcharge', KeyU: 'ultimate', KeyE: 'interact',
+  KeyF: 'bolt', KeyH: 'skystrike', KeyU: 'ultimate', KeyE: 'interact',
 };
-const HOLD_KEYS = { KeyX: 'transform', KeyZ: 'parry' };
+const HOLD_KEYS = { KeyX: 'transform', KeyZ: 'parry', KeyB: 'overcharge' };
 const TAP_KEYS = { Space: 'jump', KeyT: 'slow', KeyM: 'map', Escape: 'pause', KeyP: 'skills', Tab: 'skills' };
 
 export class Input {
@@ -23,7 +23,11 @@ export class Input {
   bindKeyboard() {
     addEventListener('keydown', e => {
       const tag = (e.target && e.target.tagName) || '';
-      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') {
+        // Keep form controls from triggering combat keys, but let Escape close the pause menu.
+        if (e.code === 'Escape' && !e.repeat) this.fire('pause', 'down');
+        return;
+      }
       if (['Space', 'Tab', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.code)) e.preventDefault();
       if (e.repeat) return;
       this.keys.add(e.code); this.keys.add(e.key.length === 1 ? e.key.toLowerCase() : e.key);
@@ -137,6 +141,7 @@ export class Input {
     const dx = this.camDX * s, dy = this.camDY * s * 0.75; this.camDX = 0; this.camDY = 0; return { dx, dy };
   }
   consumeZoom() { const z = this.zoom; this.zoom = 0; return z; }
+  setSensitivity(v) { this.sens = Math.min(2, Math.max(0.35, Number(v) || 1)); }
   isDown(code) { return this.keys.has(code); }
   clearHolds() { this._hold = {}; }
 }

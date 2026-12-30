@@ -18,15 +18,23 @@ python3 -m http.server 8080
 | Se déplacer / viser | `WASD` / souris | Joystick / glisser sur l’écran |
 | Frapper | Clic gauche ou `J` | Bouton marteau |
 | Coup lourd / Fracas | Clic droit ou `L` / `G` | `LOURD` / `◎` |
-| Lancer / Rappeler Mjölnir | `C` / `R` | `LANCER` / `↩` |
+| Viser puis lancer / Rappeler Mjölnir | Viser à la souris puis `C`, puis `C` à nouveau (ou `R`) pour rappeler | Viser en glissant, puis `LANCER` (devient `RAPPEL` une fois le marteau lancé) |
 | Foudre / Foudre céleste | `F` / `H` | `ϟ` / `⌁` |
-| Surcharge / Tempête | `B` / `U` | `⚡` / `✺` |
+| Surcharge (maintenir pour charger, relâcher pour libérer) / Tempête | Maintenir `B` / `U` | Maintenir `⚡` / `✺` |
 | Ruée / Téléportation / Ralenti | `V` / `Q` / `T` | `RUÉE` / `⌖` / `◷` |
-| Parer / Éveil (maintenir) | `Z` / `X` | `PARER` / `♜` |
+| Parer / Éveil (maintenir plus ou moins longtemps) | `Z` / `X` | `PARER` / `♜` |
 | Saut / Vol | `Espace` (puis maintenir en l’air) | `VOL` |
 | Sprint / Descendre en vol | `Maj` | — |
 | Interagir | `E` | `E · PARLER` |
 | Compétences / Carte / Pause | `P` ou `Tab` / `M` / `Échap` | Boutons en haut à droite |
+
+La **sensibilité de la caméra** se règle dans le menu Pause (curseur de 0,40× à 2,00×). Le réglage est mémorisé sur l’appareil.
+
+## Astuces de combat
+
+- **Surcharge** : maintenez `B` (ou le bouton `⚡` sur mobile) pour charger la foudre, puis relâchez. Une charge complète déclenche automatiquement la Surcharge, plus longue et plus puissante ; un appui trop bref est ignoré.
+- **Mjölnir** : visez d’abord avec la caméra (ou le doigt) — un réticule verrouille la cible avant le lancer. `C` lance le marteau ; il reste ensuite en vol ou planté au sol et ne revient **que** si vous appuyez à nouveau sur `C` / `RAPPEL` (ou `R` au clavier). Le bouton affiche `RAPPEL` tant que Mjölnir est sorti.
+- **Éveil** : maintenez `X` (ou `♜` sur mobile) puis relâchez. Plus l’appui est long, plus l’Éveil est puissant : puissance des dégâts, rayon d’explosion et durée augmentent avec la charge (de 35 % à 100 %). Un appui trop bref est ignoré.
 
 ## Contenu
 
@@ -35,9 +43,10 @@ python3 -m http.server 8080
 - Quêtes scénarisées : raid du hameau, parole d’Eldra, épreuves (3 cristaux + 1 camp), boss en deux phases.
 - Progression : niveaux, expérience, honneur, arme/armure, arbre de compétences (Marteau, Foudre, Mobilité).
 - PNJ à sauver, affamés à nourrir, prisonniers à libérer, discussions contextuelles.
-- Combat complet : combos, garde brisée, parade, vol de Mjölnir avec rebonds et retour, pouvoirs de foudre, transformation « Éveil » et ultime.
+- Combat complet : combos, garde brisée, parade, visée et lancer de Mjölnir avec rebonds et rappel manuel, pouvoirs de foudre, transformation « Éveil » à charge variable et ultime.
 - Interface française, HUD, boussole, minimap, carte, sauvegarde locale automatique et manuelle.
-- Commandes tactiles dédiées (portrait et paysage) et audio procédural WebAudio.
+- Personnages procéduraux retravaillés (visages, chevelure, armures et armes sculptés) et interface tactile dédiée, plus lisible en portrait comme en paysage.
+- Audio procédural WebAudio.
 
 <!-- omgithub:readme:start -->
 ## 🚀 Build, play, and remix with OMGithub
