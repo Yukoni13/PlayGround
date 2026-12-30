@@ -1,4 +1,43 @@
-# PlayGround
+# Thor — Les terres du serment
+
+Jeu d’action-aventure 3D jouable directement dans le navigateur (Three.js vendored, sans dépendance réseau). Incarnez Thor dans un monde ouvert nordique : défendez le Hameau de Brume, accomplissez les épreuves d’Eldra, rallumez les cristaux, libérez les campements et terrassez Sköll au Col du Crâne.
+
+## Lancer le jeu
+
+Le projet est 100 % statique. Depuis le dossier :
+
+```bash
+python3 -m http.server 8080
+# puis ouvrir http://localhost:8080/index.html
+```
+
+## Commandes
+
+| Action | Clavier / souris | Tactile |
+| --- | --- | --- |
+| Se déplacer / viser | `WASD` / souris | Joystick / glisser sur l’écran |
+| Frapper | Clic gauche ou `J` | Bouton marteau |
+| Coup lourd / Fracas | Clic droit ou `L` / `G` | `LOURD` / `◎` |
+| Lancer / Rappeler Mjölnir | `C` / `R` | `LANCER` / `↩` |
+| Foudre / Foudre céleste | `F` / `H` | `ϟ` / `⌁` |
+| Surcharge / Tempête | `B` / `U` | `⚡` / `✺` |
+| Ruée / Téléportation / Ralenti | `V` / `Q` / `T` | `RUÉE` / `⌖` / `◷` |
+| Parer / Éveil (maintenir) | `Z` / `X` | `PARER` / `♜` |
+| Saut / Vol | `Espace` (puis maintenir en l’air) | `VOL` |
+| Sprint / Descendre en vol | `Maj` | — |
+| Interagir | `E` | `E · PARLER` |
+| Compétences / Carte / Pause | `P` ou `Tab` / `M` / `Échap` | Boutons en haut à droite |
+
+## Contenu
+
+- Monde ouvert procédural : relief, rivière, pont, forêt, ruines, villages et arène du boss.
+- Cycle jour/nuit, météo dynamique (ciel dégagé, nuageux, orage) et éclairage adaptatif.
+- Quêtes scénarisées : raid du hameau, parole d’Eldra, épreuves (3 cristaux + 1 camp), boss en deux phases.
+- Progression : niveaux, expérience, honneur, arme/armure, arbre de compétences (Marteau, Foudre, Mobilité).
+- PNJ à sauver, affamés à nourrir, prisonniers à libérer, discussions contextuelles.
+- Combat complet : combos, garde brisée, parade, vol de Mjölnir avec rebonds et retour, pouvoirs de foudre, transformation « Éveil » et ultime.
+- Interface française, HUD, boussole, minimap, carte, sauvegarde locale automatique et manuelle.
+- Commandes tactiles dédiées (portrait et paysage) et audio procédural WebAudio.
 
 <!-- omgithub:readme:start -->
 ## 🚀 Build, play, and remix with OMGithub
