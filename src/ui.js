@@ -1,6 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { clamp, fmtTime, bearingOf, angleDiff, TAU } from './utils.js';
 import { VILLAGE, BOSS_ARENA, CAMPS, CRYSTALS, RUINS, SKILLS, MAX_RANK, WORLD_RADIUS } from './config.js';
+import { surfaceHeight } from './world.js';
 
 const $ = sel => document.querySelector(sel);
 const $$ = sel => [...document.querySelectorAll(sel)];
@@ -24,7 +25,7 @@ export class UI {
       'btnStart', 'btnContinue', 'btnRevive', 'btnKeepPlaying', 'btnResume', 'btnPauseSkills', 'btnPauseMap', 'btnSave', 'btnMute2',
       'btnRestart', 'btnSkills', 'btnMap', 'btnSound', 'btnPause', 'ultBtn', 'ultBtn2', 'ptsDot', 'dialogue', 'dPortrait', 'dSpeaker',
       'dText', 'dStep', 'panelSkills', 'panelMap', 'panelPause', 'skillCols', 'skillPts', 'chargeFill', 'bigmap', 'recLevel', 'recHonor',
-      'recCrystals', 'recCamps', 'recTime', 'overchargeFill', 'camSens', 'camSensVal',
+      'recCrystals', 'recCamps', 'recTime', 'overchargeFill', 'camSens', 'camSensVal', 'aimMarker', 'aimLabel',
     ]) this.el[id] = document.getElementById(id);
     this.mmCtx = this.el.minimap.getContext('2d');
     this.bigCtx = this.el.bigmap.getContext('2d');
@@ -274,7 +275,7 @@ export class UI {
       this.cache.pts = g.skillPoints; e.ptsBox.classList.toggle('zero', g.skillPoints <= 0);
       e.ptsBox.innerHTML = `✦ <b>${g.skillPoints}</b> pt`; e.ptsDot.classList.toggle('hidden', g.skillPoints <= 0);
     }
-    const state = p.overchargeCharging ? `Surcharge ${Math.round(p.overchargeP * 100)}%` : p.transformed ? `Éveil ${Math.ceil(p.transformT)}s` : p.overchargeT > 0 ? `Surcharge ${Math.ceil(p.overchargeT)}s` : p.slowT > 0 ? 'Temps ralenti' : p.flying ? 'Vol' : p.unworthy ? 'Indigne' : '';
+    const state = p.overchargeCharging ? `Surcharge ${Math.round(p.overchargeP * 100)}%` : p.charging ? `Éveil ${Math.round(p.chargeP * 100)}%` : p.transformed ? `Éveil ${Math.round(p.transformPow * 100)}% · ${Math.ceil(p.transformT)}s` : p.overchargeT > 0 ? `Surcharge ${Math.ceil(p.overchargeT)}s` : p.slowT > 0 ? 'Temps ralenti' : p.flying ? 'Vol' : p.unworthy ? 'Indigne' : '';
     if (this.cache.state !== state) { this.cache.state = state; e.stateBox.textContent = state; }
     const bossOn = !!(g.bossFightActive && g.boss && !g.boss.dead);
     e.combatInd.classList.toggle('on', g.inCombat > 0 && !bossOn);
@@ -288,7 +289,7 @@ export class UI {
       const active = (name === 'overcharge' && (p.overchargeT > 0 || p.overchargeCharging)) || (name === 'slow' && p.slowT > 0);
       this.setCool(name, ratio, num, active, p.unworthy && (name === 'bolt' || name === 'sky' || name === 'overcharge' || name === 'slow'));
     }
-    const thThrow = p.hammer.state === 'flying' || p.hammer.state === 'returning';
+    const thThrow = p.hammer.state === 'flying' || p.hammer.state === 'returning' || p.hammer.state === 'ground';
     this.setCool('throw', 1, '', thThrow, p.unworthy);
     if (this.cache.throwOut !== thThrow) {
       this.cache.throwOut = thThrow;
@@ -308,9 +309,9 @@ export class UI {
     if (this.el.chargeFill) this.el.chargeFill.style.height = (p.charging ? p.chargeP * 100 : 0).toFixed(0) + '%';
     if (this.el.overchargeFill) this.el.overchargeFill.style.height = (p.overchargeCharging ? p.overchargeP * 100 : 0).toFixed(0) + '%';
     for (const e of $$('[data-touch-charge="overcharge"]')) e.style.height = (p.overchargeCharging ? p.overchargeP * 100 : 0).toFixed(0) + '%';
+    for (const e of $$('[data-touch-charge="transform"]')) e.style.height = (p.charging ? p.chargeP * 100 : 0).toFixed(0) + '%';
     for (const b of $$('[data-action="overcharge"]')) b.classList.toggle('casting', !!p.overchargeCharging);
-    const tfBtn = document.querySelector('[data-action="transform"][data-hold]');
-    if (tfBtn) tfBtn.classList.toggle('active', p.transformed);
+    for (const b of $$('[data-action="transform"]')) { b.classList.toggle('active', p.transformed); b.classList.toggle('casting', !!p.charging); }
     const slowmoRatio = p.ultT > 0 ? 1 - p.ultT / (5 + p.skillRank('foudre', 'ultimate')) : clamp(p.awakening / 100, 0, 1);
     this.setCool('ult', slowmoRatio, '', p.ultT > 0, p.awakening < 100 || p.unworthy);
 
@@ -329,9 +330,10 @@ export class UI {
     if (this.cache.questStamp !== g.questStamp) { this.cache.questStamp = g.questStamp; this.syncQuest(); }
     e.qObjDist.textContent = g.questDistanceText || '';
 
-    // compass & marker & minimap
+    // compass & markers & minimap
     this.updateCompass();
     this.updateMarker();
+    this.updateAim();
     this.mmFrame++;
     if (this.mmFrame % 2 === 0) this.drawMinimap();
   }
@@ -386,6 +388,33 @@ export class UI {
     e.objMarker.classList.toggle('edge', edge);
     const dTex = `${Math.round(o.dist)} m`;
     if (this.cache.objDist !== dTex) { this.cache.objDist = dTex; e.objDist.textContent = dTex; }
+  }
+
+  updateAim() {
+    const g = this.game, p = g.player, e = this.el;
+    if (!e.aimMarker) return;
+    const canAim = g.started && !g.over && !g.panel && !g.deathShown && !this.dialogueOpen && p.alive && !p.unworthy && p.hammer.state === 'held';
+    if (!canAim) { e.aimMarker.style.opacity = '0'; return; }
+    const cam = g.camera; cam.updateMatrixWorld();
+    let wx, wy, wz, locked = false;
+    if (p.aimTarget && !p.aimTarget.dead) {
+      const t = p.aimTarget; locked = true;
+      wx = t.x; wy = t.y + (t.isBoss ? 3.5 : 2.1); wz = t.z;
+    } else {
+      const cf = p.camForward;
+      wx = p.x + cf.x * 13; wz = p.z + cf.z * 13; wy = surfaceHeight(wx, wz) + 0.15;
+    }
+    _v.set(wx, wy, wz);
+    _v2.copy(_v).applyMatrix4(cam.matrixWorldInverse);
+    if (_v2.z > -0.5) { e.aimMarker.style.opacity = '0'; return; }
+    _p.copy(_v).project(cam);
+    const sx = (_p.x * 0.5 + 0.5) * innerWidth, sy = (-_p.y * 0.5 + 0.5) * innerHeight;
+    if (sx < -48 || sx > innerWidth + 48 || sy < -48 || sy > innerHeight + 48) { e.aimMarker.style.opacity = '0'; return; }
+    e.aimMarker.style.opacity = '1';
+    e.aimMarker.classList.toggle('free', !locked);
+    e.aimMarker.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%,-50%)`;
+    const label = locked ? 'MJÖLNIR · CIBLE' : 'VISÉE · LANCER';
+    if (this.cache.aimLabel !== label) { this.cache.aimLabel = label; if (e.aimLabel) e.aimLabel.textContent = label; }
   }
 
   /* ------------------------------ minimap ----------------------------- */

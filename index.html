@@ -87,6 +87,7 @@
     <div class="toast" id="toast"></div>
     <div class="dmg-layer" id="dmgLayer"></div>
     <div class="obj-marker" id="objMarker" style="opacity:0"><span class="diamond">◆</span><small id="objDist"></small></div>
+    <div class="aim-marker" id="aimMarker" style="opacity:0" aria-hidden="true"><i class="ring"></i><small id="aimLabel">MJÖLNIR · CIBLE</small></div>
     <div class="prompt" id="prompt"><kbd>E</kbd><span id="promptText"></span></div>
 
     <nav class="actionbar" id="actionbar" aria-label="Pouvoirs">
@@ -96,9 +97,9 @@
       <button class="ability hold" data-action="overcharge" data-hold="1" data-cd="overcharge" title="Maintenir pour charger la Surcharge"><kbd>B</kbd><span class="ico">⚡</span><small>SURCHARGE</small><i class="cool" data-cool="overcharge"></i><i class="charge" id="overchargeFill"></i><span class="cdnum" data-cdnum="overcharge"></span></button>
       <button class="ability" data-action="slow" data-cd="slow"><kbd>T</kbd><span class="ico">◷</span><small>TEMPS</small><i class="cool" data-cool="slow"></i><span class="cdnum" data-cdnum="slow"></span></button>
       <button class="ability" data-action="teleport" data-cd="teleport"><kbd>Q</kbd><span class="ico">⌖</span><small>ÉCLAIR</small><i class="cool" data-cool="teleport"></i><span class="cdnum" data-cdnum="teleport"></span></button>
-      <button class="ability" data-action="throw" data-cd="throw" title="Lancer Mjölnir — appuyer à nouveau pour le rappeler"><kbd>C</kbd><span class="ico">↗</span><small>LANCER</small><i class="cool" data-cool="throw"></i><span class="cdnum" data-cdnum="throw"></span></button>
+      <button class="ability" data-action="throw" data-cd="throw" title="Viser à la caméra puis lancer Mjölnir — appuyer à nouveau pour le rappeler"><kbd>C</kbd><span class="ico">↗</span><small>LANCER</small><i class="cool" data-cool="throw"></i><span class="cdnum" data-cdnum="throw"></span></button>
       <button class="ability" data-action="recall"><kbd>R</kbd><span class="ico">↩</span><small>RAPPEL</small></button>
-      <button class="ability hold" data-action="transform" data-hold="1"><kbd>X</kbd><span class="ico">♜</span><small>ÉVEIL</small><i class="charge" id="chargeFill"></i></button>
+      <button class="ability hold" data-action="transform" data-hold="1" title="Maintenir pour charger l’Éveil — plus l’appui est long, plus il est puissant"><kbd>X</kbd><span class="ico">♜</span><small>ÉVEIL</small><i class="charge" id="chargeFill"></i></button>
       <button class="ability hold" data-action="parry" data-hold="1"><kbd>Z</kbd><span class="ico">⛨</span><small>PARER</small></button>
       <button class="ability ult" id="ultBtn2" data-action="ultimate"><kbd>U</kbd><span class="ico">✺</span><small>TEMPÊTE</small><i class="cool" data-cool="ult"></i></button>
     </nav>
@@ -113,6 +114,7 @@
       <div class="touch-abilities" id="touchAbilities">
         <button data-action="ultimate" aria-label="Tempête du Tonnerre">✺<span>ULTIME</span></button>
         <button data-action="overcharge" data-hold="1" aria-label="Maintenir pour charger la Surcharge">⚡<i class="tcharge" data-touch-charge="overcharge"></i><span>SURCHARGE</span></button>
+        <button data-action="transform" data-hold="1" aria-label="Maintenir pour charger l’Éveil, plus longtemps pour plus de puissance">♜<i class="tcharge" data-touch-charge="transform"></i><span>ÉVEIL</span></button>
         <button data-action="slow" aria-label="Ralentir le temps">◷<span>RALENTI</span></button>
         <button data-action="teleport" aria-label="Éclair lointain">⌖<span>ÉCLAIR</span></button>
         <button data-action="slam" aria-label="Fracas">◎<span>FRACAS</span></button>
@@ -227,8 +229,8 @@
       </div>
       <div class="start-grid">
         <div class="scard"><b>⌘ &nbsp;Explorer</b><span><kbd>WASD</kbd> se déplacer · <kbd>Maj</kbd> sprinter · <kbd>Espace</kbd> sauter puis voler · souris pour la caméra</span></div>
-        <div class="scard"><b>⚒ &nbsp;Combattre</b><span><kbd>Clic</kbd> enchaîner les coups · <kbd>Clic droit</kbd> frappe lourde · <kbd>C</kbd> lancer Mjölnir puis <kbd>C</kbd> à nouveau pour le rappeler · <kbd>Z</kbd> parer</span></div>
-        <div class="scard"><b>ϟ &nbsp;Déchaîner l’orage</b><span><kbd>F</kbd> foudre · <kbd>H</kbd> ciel · <kbd>G</kbd> fracas · <kbd>B</kbd> maintenir pour charger la Surcharge · <kbd>X</kbd> maintenir pour l’Éveil</span></div>
+        <div class="scard"><b>⚒ &nbsp;Combattre</b><span><kbd>Clic</kbd> enchaîner les coups · <kbd>Clic droit</kbd> frappe lourde · viser à la caméra puis <kbd>C</kbd> lancer Mjölnir · <kbd>C</kbd> à nouveau pour le rappeler · <kbd>Z</kbd> parer</span></div>
+        <div class="scard"><b>ϟ &nbsp;Déchaîner l’orage</b><span><kbd>F</kbd> foudre · <kbd>H</kbd> ciel · <kbd>G</kbd> fracas · <kbd>B</kbd> maintenir pour la Surcharge · <kbd>X</kbd> maintenir pour l’Éveil (plus longtemps = plus puissant)</span></div>
       </div>
       <div class="fine">MONDE OUVERT 3D · COMMANDES CLAVIER, SOURIS &amp; TACTILES · SAUVEGARDE LOCALE AUTOMATIQUE</div>
     </div>

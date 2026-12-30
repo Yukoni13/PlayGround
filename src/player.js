@@ -26,9 +26,10 @@ export class Player {
     this.radius = 0.55;
     this.camYaw = 1.52; this.camPitch = 0.34; this.camDist = 8.8; this.camZoom = 8.8;
     this.hp = 100; this.energy = 100; this.honor = 100; this.awakening = 0;
-    this.transformed = false; this.transformT = 0; this.overchargeT = 0; this.slowT = 0; this.ultT = 0; this.ultTick = 0;
+    this.transformed = false; this.transformT = 0; this.transformPow = 1; this.overchargeT = 0; this.slowT = 0; this.ultT = 0; this.ultTick = 0;
     this.charging = false; this.chargeP = 0;
     this.overchargeCharging = false; this.overchargeP = 0; this.overchargePow = 1;
+    this.aimTarget = null;
     this.cd = { bolt: 0, sky: 0, slam: 0, overcharge: 0, slow: 0, teleport: 0, dash: 0 };
     this.action = null; this.combo = 0; this.comboT = 0;
     this.grounded = true; this.flying = false;
@@ -64,7 +65,8 @@ export class Player {
   }
   cdRatio(name) { const m = this.cdMax(name); return m > 0 ? clamp(1 - this.cd[name] / m, 0, 1) : 1; }
   // called by game when honour changes
-  get damageMult() { return (1 + 0.18 * this.skillRank('marteau', 'power')) * (this.transformed ? 1.6 : 1); }
+  get transformPowerMul() { return 1.35 + 0.65 * clamp(this.transformPow, 0, 1); }
+  get damageMult() { return (1 + 0.18 * this.skillRank('marteau', 'power')) * (this.transformed ? this.transformPowerMul : 1); }
   get overchargeDamageMul() { return this.overchargeT > 0 ? 1.15 + 0.15 * clamp(this.overchargePow, 0, 1) : 1; }
   get overchargeHammerMul() { return this.overchargeT > 0 ? 1.07 + 0.08 * clamp(this.overchargePow, 0, 1) : 1; }
   get currentSpeed() { return Math.hypot(this.vx, this.vz); }
@@ -75,7 +77,8 @@ export class Player {
     this.action = null; this.combo = 0; this.comboT = 0; this.charging = false; this.chargeP = 0;
     this.overchargeCharging = false; this.overchargeP = 0; this.overchargePow = 1;
     this.grounded = true; this.flying = false; this.invulnT = 1.2; this.hitStun = 0; this.dashT = 0; this.parryT = 0; this.parryCd = 0;
-    this.transformed = false; this.transformT = 0; this.overchargeT = 0; this.slowT = 0; this.ultT = 0;
+    this.transformed = false; this.transformT = 0; this.transformPow = 1; this.overchargeT = 0; this.slowT = 0; this.ultT = 0;
+    this.aimTarget = null;
     this.deadT = 0;
     if (this.hammer.state !== 'held' && !this.unworthy) {
       this.game.scene.remove(this.hammerMesh); this.rig.hammerMount.add(this.hammerMesh);
@@ -97,6 +100,11 @@ export class Player {
   }
 
   faceAim() { this.yaw = normAngle(this.camYaw + Math.PI); }
+  updateAimTarget() {
+    if (!this.alive || this.unworthy || this.hammer.state !== 'held' || this.game.over) { this.aimTarget = null; return; }
+    const cf = this.camForward;
+    this.aimTarget = this.game.findTargetInCone(this.x, this.z, cf.x, cf.z, 36, 0.78, true) || null;
+  }
   syncGroup() {
     this.group.position.set(this.x, this.y, this.z);
     this.group.rotation.y = this.yaw;
@@ -106,6 +114,7 @@ export class Player {
   update(dt, time) {
     const g = this.game, inp = g.input, r = this.rig;
     this.updateCameraInput(dt);
+    this.updateAimTarget();
     // cooldowns & timers
     for (const k in this.cd) this.cd[k] = Math.max(0, this.cd[k] - dt);
     this.comboT -= dt; if (this.comboT <= 0) this.combo = 0;
@@ -260,7 +269,7 @@ export class Player {
     // glows
     const chargeAmt = this.charging ? this.chargeP : this.overchargeP;
     const auraOn = this.transformed || this.overchargeT > 0 || this.ultT > 0 || this.charging || this.overchargeCharging;
-    this.auraLight.intensity = damp(this.auraLight.intensity, this.ultT > 0 ? 26 : this.transformed ? 15 : this.overchargeT > 0 ? 8 : (this.charging || this.overchargeCharging) ? 4 + chargeAmt * 8 : 0, 8, dt);
+    this.auraLight.intensity = damp(this.auraLight.intensity, this.ultT > 0 ? 26 : this.transformed ? 10 + 8 * this.transformPow : this.overchargeT > 0 ? 8 : (this.charging || this.overchargeCharging) ? 4 + chargeAmt * 8 : 0, 8, dt);
     this.auraLight.color.set(this.ultT > 0 ? '#ffe2a0' : this.transformed ? '#7fd8ff' : '#a5e8ff');
     this.hammerRig.glowMat.emissiveIntensity = this.transformed || this.ultT > 0 ? 3.2 : 1.4 + 0.3 * Math.sin(time * 3);
     this.hammerRig.glowMat.emissive.set(this.transformed || this.ultT > 0 ? '#e6f8ff' : '#66d6ff');
@@ -413,13 +422,12 @@ export class Player {
   throwHammer() {
     const g = this.game, h = this.hammer;
     if (this.unworthy) { g.audio.fail(); g.say('Mjölnir reste sourd à vos appels.'); return; }
-    if (h.state === 'flying' || h.state === 'returning') { this.recallHammer(); return; }
-    if (h.state !== 'held') return;
+    if (h.state !== 'held') { this.recallHammer(); return; }
     if (this.action && this.action.type !== 'light') return;
     if (this.action && !this.action.didHit) return;
     this.faceAim();
     const cf = this.camForward;
-    const aim = g.findTargetInCone(this.x, this.z, cf.x, cf.z, 34, 0.6, true);
+    const aim = (this.aimTarget && !this.aimTarget.dead) ? this.aimTarget : g.findTargetInCone(this.x, this.z, cf.x, cf.z, 36, 0.78, true);
     const ox = this.x + cf.x * 0.8 + Math.cos(this.yaw) * 0.35, oy = this.y + 1.55, oz = this.z + cf.z * 0.8 - Math.sin(this.yaw) * 0.35;
     this.detachHammer();
     h.state = 'flying'; h.target = aim; h.hitSet.clear(); h.bouncesLeft = 1 + this.skillRank('marteau', 'bounce'); h.groundBounce = 0; h.travel = 0; h.timer = 0; h.autoReturn = 0;
@@ -437,23 +445,30 @@ export class Player {
   recallHammer() {
     const g = this.game, h = this.hammer;
     if (this.unworthy) { g.audio.fail(); return; }
-    if (h.state === 'flying') {
-      h.state = 'returning'; h.target = null; h.bouncesLeft = 0; g.audio.whoosh();
-      g.fx.ringDust({ x: h.pos.x, y: h.pos.y, z: h.pos.z }, 1.2, '#bfe9ff', 6);
-      g.fx.spark(h.pos, 8, { color: '#bfe9ff', speed: 4 });
+    if (h.state !== 'flying' && h.state !== 'ground') return;
+    const fromGround = h.state === 'ground';
+    h.state = 'returning'; h.target = null; h.bouncesLeft = 0; h.autoReturn = 0; h._retT = 0;
+    g.audio.whoosh();
+    g.fx.ringDust({ x: h.pos.x, y: h.pos.y, z: h.pos.z }, fromGround ? 1.8 : 1.2, '#bfe9ff', 6);
+    g.fx.spark(h.pos, fromGround ? 12 : 8, { color: '#bfe9ff', speed: 4 });
+    if (fromGround) {
+      g.fx.bolt({ x: h.pos.x, y: h.pos.y + 18, z: h.pos.z }, { x: h.pos.x, y: h.pos.y + 0.3, z: h.pos.z }, { color: '#bfe9ff', life: 0.2, branches: 1, flash: 60 });
+      g.audio.thunder(0.25);
     }
   }
   updateHammer(dt, time) {
     const g = this.game, h = this.hammer;
-    if (h.state === 'held' || h.state === 'ground') {
-      if (h.state === 'ground') { this.hammerMesh.position.y = h.pos.y + Math.sin(time * 2) * 0.04; }
+    if (h.state === 'held') return;
+    if (h.state === 'ground') {
+      this.hammerMesh.position.y = h.pos.y + Math.sin(time * 2) * 0.04;
+      if (!this.unworthy && Math.random() < dt * 6) g.fx.spark({ x: h.pos.x, y: h.pos.y + 0.15, z: h.pos.z }, 1, { color: '#8fe6ff', speed: 1.2, life: 0.5 });
       return;
     }
     const prev = _v2.copy(h.pos);
     if (h.state === 'flying') {
       h.timer += dt;
       // retarget if target died
-      if (h.target && h.target.dead) { h.target = null; h.autoReturn = 0.25; }
+      if (h.target && h.target.dead) h.target = null;
       if (h.target) {
         const ty = h.target.y + (h.target.isBoss ? 2.9 : 1.25);
         _v.set(h.target.x - h.pos.x, ty - h.pos.y, h.target.z - h.pos.z);
@@ -461,7 +476,7 @@ export class Player {
         if (dist > 0.01) _v.multiplyScalar(42 / dist);
         h.vel.lerp(_v, 1 - Math.exp(-10 * dt));
       } else {
-        if (h.autoReturn <= 0) h.vel.y -= 10.5 * dt;
+        h.vel.y -= 10.5 * dt;
         h.vel.multiplyScalar(Math.exp(-0.35 * dt));
       }
       h.pos.addScaledVector(h.vel, dt);
@@ -482,7 +497,7 @@ export class Player {
       }
       if (hit) {
         h.hitSet.add(hit);
-        const dmg = Math.round(30 * (1 + 0.12 * this.skillRank('marteau', 'bounce')) * (this.transformed ? 1.5 : 1) * this.overchargeHammerMul);
+        const dmg = Math.round(30 * (1 + 0.12 * this.skillRank('marteau', 'bounce')) * (this.transformed ? this.transformPowerMul : 1) * this.overchargeHammerMul);
         const nx = hit.x - prev.x || 1, nz = hit.z - prev.z || 1, nl = Math.hypot(nx, nz) || 1;
         hit.takeDamage(dmg, { heavy: true, breakGuard: true, knock: 8, stagger: 0.6, fromX: h.pos.x, fromZ: h.pos.z, dirX: nx / nl, dirZ: nz / nl, color: '#ffe0a0', lightning: this.transformed, cls: hit.isBoss ? 'crit' : '', label: '' });
         this.addAwakening(5);
@@ -499,11 +514,11 @@ export class Player {
             const d = Math.hypot(g.boss.x - hit.x, g.boss.z - hit.z); if (d < best + 6) next = g.boss;
           }
         }
-        if (next) { h.target = next; h.bouncesLeft--; h.autoReturn = 0.4; h.vel.multiplyScalar(0.92); }
-        else { h.target = null; h.autoReturn = 0.34; }
+        if (next) { h.target = next; h.bouncesLeft--; h.vel.multiplyScalar(0.92); }
+        else { h.target = null; }
         if (h.bouncesLeft < 0) h.bouncesLeft = 0;
       }
-      // ground collision
+      // ground collision: one last bounce, then Mjölnir stays planted until recalled by the player
       const gy = surfaceHeight(h.pos.x, h.pos.z) + 0.3;
       if (h.pos.y <= gy) {
         h.pos.y = gy;
@@ -512,11 +527,19 @@ export class Player {
           g.fx.dustBurst({ x: h.pos.x, y: gy - 0.25, z: h.pos.z }, 7, { radius: 0.9, speed: 3 });
           g.fx.shockwave({ x: h.pos.x, y: gy - 0.3, z: h.pos.z }, 2.4, '#8fe6ff', { life: 0.35 });
           g.audio.impact(0.55);
-        } else { h.state = 'returning'; h.target = null; }
+        } else {
+          h.state = 'ground'; h.target = null; h.vel.set(0, 0, 0);
+          this.hammerMesh.position.copy(h.pos); this.hammerMesh.rotation.set(0.1, rand(TAU), Math.PI / 2);
+          g.fx.dustBurst({ x: h.pos.x, y: gy - 0.25, z: h.pos.z }, 5, { radius: 0.7, speed: 2 });
+          g.audio.impact(0.35);
+        }
       }
-      if (h.autoReturn > 0) { h.autoReturn -= dt; if (h.autoReturn <= 0) { h.state = 'returning'; h.target = null; g.audio.whoosh(); } }
-      if (h.travel > 42 || h.timer > 3.2) { h.state = 'returning'; h.target = null; }
-      if (h.state === 'returning') { h.vel.set(0, 0, 0); }
+      // No automatic return: Mjölnir lies where it lands or flies until C / RAPPEL is pressed again.
+      if (h.timer > 2.6) { h.target = null; const k = Math.exp(-2.4 * dt); h.vel.x *= k; h.vel.z *= k; }
+      if (h.state === 'flying' && h.timer > 12) {
+        h.pos.y = surfaceHeight(h.pos.x, h.pos.z) + 0.3; h.vel.set(0, 0, 0); h.state = 'ground'; h.target = null;
+        this.hammerMesh.position.copy(h.pos); this.hammerMesh.rotation.set(0.1, rand(TAU), Math.PI / 2);
+      }
     } else if (h.state === 'returning') {
       const tx = this.x, ty = this.y + 1.45, tz = this.z;
       _v.set(tx - h.pos.x, ty - h.pos.y, tz - h.pos.z);
@@ -705,7 +728,7 @@ export class Player {
     const target = this.boltTargeting();
     g.audio.zap();
     const from = { x: this.x + Math.sin(this.yaw) * 0.5, y: this.y + 2.2, z: this.z + Math.cos(this.yaw) * 0.5 };
-    const dmg = Math.round(27 * (1 + 0.15 * this.skillRank('foudre', 'sky')) * (this.transformed ? 1.5 : 1) * this.overchargeDamageMul);
+    const dmg = Math.round(27 * (1 + 0.15 * this.skillRank('foudre', 'sky')) * (this.transformed ? this.transformPowerMul : 1) * this.overchargeDamageMul);
     if (!target) {
       const cf = this.camForward, px = this.x + cf.x * 9, pz = this.z + cf.z * 9, py = surfaceHeight(px, pz);
       g.fx.bolt(from, { x: px, y: py + 0.2, z: pz }, { color: '#a9e4ff', life: 0.25, branches: 2, columnHeight: 22, columnRadius: 0.7, sparkCount: 12, flash: 90 });
@@ -755,7 +778,7 @@ export class Player {
       g.fx.bolt({ x: px + rand(-2, 2), y: py + 75, z: pz + rand(-2, 2) }, { x: px, y: py + 0.2, z: pz }, { color: '#c4efff', life: 0.34, branches: 3, columnHeight: 75, columnRadius: 1.4, sparkCount: 26, flash: 180 });
       g.fx.shockwave({ x: px, y: py, z: pz }, radius * 1.1, '#9fe6ff', { life: 0.55 });
       g.fx.crater({ x: px, y: py, z: pz }, 2.0); g.fx.ringDust({ x: px, y: py, z: pz }, radius * 0.7, '#c4b39a', 14);
-      const dmg = Math.round(44 * (1 + 0.15 * this.skillRank('foudre', 'sky')) * (this.transformed ? 1.5 : 1) * this.overchargeDamageMul);
+      const dmg = Math.round(44 * (1 + 0.15 * this.skillRank('foudre', 'sky')) * (this.transformed ? this.transformPowerMul : 1) * this.overchargeDamageMul);
       for (const e of g.enemies) { if (!e.dead && Math.hypot(e.x - px, e.z - pz) < radius + e.radius) { e.takeDamage(dmg, { lightning: true, heavy: true, breakGuard: true, launch: 6, stagger: 1.1, knock: 9, fromX: px, fromZ: pz, color: '#9fe6ff' }); this.addAwakening(7); } }
       const b = g.boss; if (b && b.aggro && !b.dead && Math.hypot(b.x - px, b.z - pz) < radius + b.radius) b.takeDamage(Math.round(dmg * 1.15), { lightning: true, heavy: true, stagger: 0.9, color: '#9fe6ff', cls: 'crit' });
       g.world.pushProps(px, pz, radius, 8, 0.5); g.addShake(0.6); g.audio.impact(1.3);
@@ -921,26 +944,31 @@ export class Player {
   }
   activateTransform() {
     const g = this.game;
+    // A longer hold unleashes a stronger, longer Éveil (from 35 % to 100 % power).
+    const pow = clamp(this.chargeP, 0.35, 1);
+    this.transformPow = pow;
     this.energy = Math.max(0, this.energy - 35);
-    this.transformed = true; this.transformT = 18; this.invulnT = Math.max(this.invulnT, 0.8); this.flying = false;
+    this.transformed = true; this.transformT = 10 + 14 * pow; this.invulnT = Math.max(this.invulnT, 0.6 + 0.5 * pow); this.flying = false;
     const p = { x: this.x, y: this.y, z: this.z };
-    g.fx.bolt({ x: this.x + 4, y: this.y + 65, z: this.z - 2 }, { x: this.x, y: this.y + 2, z: this.z }, { color: '#d9f4ff', life: 0.45, branches: 4, columnHeight: 65, columnRadius: 1.8, sparkCount: 34, flash: 220 });
-    g.fx.bolt({ x: this.x - 6, y: this.y + 65, z: this.z + 3 }, { x: this.x, y: this.y + 1.5, z: this.z }, { color: '#9fe6ff', life: 0.36, branches: 2, flash: 100, column: false });
-    g.fx.shockwave(p, 10.5, '#bfe9ff', { life: 0.75 });
-    g.fx.shockwave(p, 7, '#ffe0a0', { life: 0.6, delay: 0.1 });
-    g.fx.ringDust(p, 6.5, '#c9d9e2', 26);
-    g.fx.crater(p, 2.5);
-    for (const e of g.enemies) { if (!e.dead && Math.hypot(e.x - this.x, e.z - this.z) < 8.5) e.takeDamage(18, { launch: 6, stagger: 1.0, knock: 12, fromX: this.x, fromZ: this.z, color: '#bfe9ff' }); }
-    const b = g.boss; if (b && b.aggro && !b.dead && Math.hypot(b.x - this.x, b.z - this.z) < 9.5) b.takeDamage(26, { lightning: true, stagger: 0.5, color: '#bfe9ff', cls: 'crit' });
-    g.world.pushProps(this.x, this.z, 9, 12, 0.6);
-    g.addShake(0.95); g.audio.transformBurst();
-    g.ui.banner('ÉVEIL DU TONNERRE', 'Les runes s’embrasent en vous', 'storm');
-    g.say('L’Éveil du Tonnerre — Mjölnir s’embrase !');
+    const burstR = 7.5 + 4.2 * pow;
+    g.fx.bolt({ x: this.x + 4, y: this.y + 65, z: this.z - 2 }, { x: this.x, y: this.y + 2, z: this.z }, { color: '#d9f4ff', life: 0.45, branches: 4, columnHeight: 65, columnRadius: 1.5 + pow * 0.7, sparkCount: Math.round(24 + pow * 16), flash: 160 + pow * 90 });
+    g.fx.bolt({ x: this.x - 6, y: this.y + 65, z: this.z + 3 }, { x: this.x, y: this.y + 1.5, z: this.z }, { color: '#9fe6ff', life: 0.36, branches: 2, flash: 80 + pow * 40, column: false });
+    g.fx.shockwave(p, burstR, '#bfe9ff', { life: 0.75 });
+    g.fx.shockwave(p, burstR * 0.68, '#ffe0a0', { life: 0.6, delay: 0.1 });
+    g.fx.ringDust(p, burstR * 0.62, '#c9d9e2', Math.round(18 + pow * 14));
+    g.fx.crater(p, 1.8 + pow * 1.2);
+    const blastDmg = Math.round(12 + 12 * pow);
+    for (const e of g.enemies) { if (!e.dead && Math.hypot(e.x - this.x, e.z - this.z) < burstR + e.radius * 0.4) e.takeDamage(blastDmg, { launch: 5 + 2 * pow, stagger: 1.0, knock: 9 + 4 * pow, fromX: this.x, fromZ: this.z, color: '#bfe9ff' }); }
+    const b = g.boss; if (b && b.aggro && !b.dead && Math.hypot(b.x - this.x, b.z - this.z) < burstR + 1.0) b.takeDamage(Math.round(18 + 14 * pow), { lightning: true, stagger: 0.5, color: '#bfe9ff', cls: 'crit' });
+    g.world.pushProps(this.x, this.z, burstR, 8 + 6 * pow, 0.6);
+    g.addShake(0.7 + 0.5 * pow); g.audio.transformBurst();
+    g.ui.banner('ÉVEIL DU TONNERRE', `Les runes s’embrasent en vous · ${Math.round(pow * 100)} %`, 'storm');
+    g.say(`L’Éveil du Tonnerre — Mjölnir s’embrase à ${Math.round(pow * 100)} % !`);
     this.addAwakening(10);
   }
   endTransform(expired = true) {
     if (!this.transformed) return;
-    this.transformed = false; this.transformT = 0;
+    this.transformed = false; this.transformT = 0; this.transformPow = 1;
     const g = this.game, p = { x: this.x, y: this.y, z: this.z };
     g.fx.shockwave(p, 6, '#bfe9ff', { life: 0.5 });
     g.fx.spark({ x: this.x, y: this.y + 1.4, z: this.z }, 20, { color: '#bfe9ff', speed: 6, grav: -1 });
@@ -983,7 +1011,7 @@ export class Player {
       const ty = t.y + (t.isBoss ? 2.9 : 1.25);
       g.fx.bolt({ x: t.x + rand(-3, 3), y: ty + 65, z: t.z + rand(-3, 3) }, { x: t.x, y: ty, z: t.z }, { color: '#ffe6b0', life: 0.3, branches: 2, columnHeight: 65, columnRadius: 1.0, sparkCount: 14, flash: 110 });
       g.fx.shockwave({ x: t.x, y: t.y, z: t.z }, 3.4, '#ffe6b0', { life: 0.4 });
-      const dmg = Math.round(28 * (1 + 0.15 * this.skillRank('foudre', 'sky')) * (this.transformed ? 1.3 : 1));
+      const dmg = Math.round(28 * (1 + 0.15 * this.skillRank('foudre', 'sky')) * (this.transformed ? 1 + 0.3 * this.transformPow : 1));
       t.takeDamage(dmg, { lightning: true, heavy: true, stagger: 0.5, knock: 6, fromX: t.x, fromZ: t.z + 0.01, color: '#ffe6b0', cls: t.isBoss ? 'crit' : '' });
       g.audio.thunder(0.4); g.addShake(0.2);
     }
@@ -1015,7 +1043,7 @@ export class Player {
     g.fx.spark({ x: this.x, y: this.y + 1.3, z: this.z }, 8, { color: '#ff7a6a', speed: 5 });
     g.fx.dustBurst({ x: this.x, y: this.y + 0.3, z: this.z }, 4, { color: '#b09a86' });
     if (this.hp <= 0) {
-      this.flying = false; this.transformed = false; this.overchargeT = 0; this.ultT = 0; this.charging = false; this.overchargeCharging = false; this.overchargeP = 0;
+      this.flying = false; this.transformed = false; this.transformPow = 1; this.overchargeT = 0; this.ultT = 0; this.charging = false; this.overchargeCharging = false; this.overchargeP = 0;
       g.fx.shockwave({ x: this.x, y: this.y, z: this.z }, 5, '#ffb06a', { life: 0.5 });
       g.fx.ringDust({ x: this.x, y: this.y, z: this.z }, 3, '#b7a58d', 12);
     }
@@ -1024,10 +1052,10 @@ export class Player {
   reviveAt(x, z) {
     this.x = x; this.z = z; this.y = surfaceHeight(x, z);
     this.hp = this.maxHp; this.energy = this.maxEnergy; this.awakening = Math.max(this.awakening, 20);
-    this.transformed = false; this.transformT = 0; this.overchargeT = 0; this.overchargePow = 1; this.slowT = 0; this.ultT = 0; this.charging = false; this.chargeP = 0; this.overchargeCharging = false; this.overchargeP = 0;
+    this.transformed = false; this.transformT = 0; this.transformPow = 1; this.overchargeT = 0; this.overchargePow = 1; this.slowT = 0; this.ultT = 0; this.charging = false; this.chargeP = 0; this.overchargeCharging = false; this.overchargeP = 0;
     this.vx = this.vy = this.vz = 0; this.flying = false; this.grounded = true; this.invulnT = 1.8; this.action = null; this.dashT = 0; this.hitStun = 0;
     this.yaw = 2.4; this.camYaw = 1.52; this.camPitch = 0.34;
-    if (this.hammer.state === 'flying' || this.hammer.state === 'returning') { this.attachHammer(); }
+    if (this.hammer.state === 'flying' || this.hammer.state === 'returning' || (this.hammer.state === 'ground' && !this.unworthy)) { this.attachHammer(); }
     this.syncGroup();
   }
 
