@@ -24,7 +24,7 @@ export class UI {
       'btnStart', 'btnContinue', 'btnRevive', 'btnKeepPlaying', 'btnResume', 'btnPauseSkills', 'btnPauseMap', 'btnSave', 'btnMute2',
       'btnRestart', 'btnSkills', 'btnMap', 'btnSound', 'btnPause', 'ultBtn', 'ultBtn2', 'ptsDot', 'dialogue', 'dPortrait', 'dSpeaker',
       'dText', 'dStep', 'panelSkills', 'panelMap', 'panelPause', 'skillCols', 'skillPts', 'chargeFill', 'bigmap', 'recLevel', 'recHonor',
-      'recCrystals', 'recCamps', 'recTime',
+      'recCrystals', 'recCamps', 'recTime', 'overchargeFill', 'camSens', 'camSensVal',
     ]) this.el[id] = document.getElementById(id);
     this.mmCtx = this.el.minimap.getContext('2d');
     this.bigCtx = this.el.bigmap.getContext('2d');
@@ -59,6 +59,14 @@ export class UI {
       const ov = this.el[id];
       ov.addEventListener('pointerdown', e => { if (e.target === ov) g.closePanels(); });
     }
+    if (this.el.camSens) {
+      const sync = () => {
+        const v = g.setSensitivity(this.el.camSens.value);
+        if (this.el.camSensVal) this.el.camSensVal.textContent = `${v.toFixed(2)}×`;
+      };
+      this.el.camSens.addEventListener('input', () => { sync(); g.audio.ui(); });
+      this.el.camSens.addEventListener('change', sync);
+    }
     this.el.dialogue.addEventListener('click', () => g.advanceDialogue());
     this.el.skillCols.addEventListener('click', e => {
       const b = e.target.closest('[data-skill-up]'); if (!b || b.disabled) return;
@@ -69,6 +77,12 @@ export class UI {
     }, true);
     // stop HUD buttons from stealing focus / triggering canvas click
     this.el.hud.addEventListener('contextmenu', e => e.preventDefault());
+  }
+
+  syncSettings() {
+    const s = (this.game.settings && this.game.settings.sens) || 1;
+    if (this.el.camSens) this.el.camSens.value = String(s);
+    if (this.el.camSensVal) this.el.camSensVal.textContent = `${Number(s).toFixed(2)}×`;
   }
 
   buildCompass() {
@@ -175,6 +189,7 @@ export class UI {
     this.el.panelPause.classList.toggle('open', id === 'pause');
     if (id === 'skills') this.renderSkills();
     if (id === 'map') this.drawBigMap();
+    if (id === 'pause') this.syncSettings();
   }
   closePanels() { this.openPanelEl(null); }
 
@@ -259,7 +274,7 @@ export class UI {
       this.cache.pts = g.skillPoints; e.ptsBox.classList.toggle('zero', g.skillPoints <= 0);
       e.ptsBox.innerHTML = `✦ <b>${g.skillPoints}</b> pt`; e.ptsDot.classList.toggle('hidden', g.skillPoints <= 0);
     }
-    const state = p.transformed ? `Éveil ${Math.ceil(p.transformT)}s` : p.overchargeT > 0 ? `Surcharge ${Math.ceil(p.overchargeT)}s` : p.slowT > 0 ? 'Temps ralenti' : p.flying ? 'Vol' : p.unworthy ? 'Indigne' : '';
+    const state = p.overchargeCharging ? `Surcharge ${Math.round(p.overchargeP * 100)}%` : p.transformed ? `Éveil ${Math.ceil(p.transformT)}s` : p.overchargeT > 0 ? `Surcharge ${Math.ceil(p.overchargeT)}s` : p.slowT > 0 ? 'Temps ralenti' : p.flying ? 'Vol' : p.unworthy ? 'Indigne' : '';
     if (this.cache.state !== state) { this.cache.state = state; e.stateBox.textContent = state; }
     const bossOn = !!(g.bossFightActive && g.boss && !g.boss.dead);
     e.combatInd.classList.toggle('on', g.inCombat > 0 && !bossOn);
@@ -270,13 +285,30 @@ export class UI {
       const cd = p.cd[name], max = p.cdMax(name);
       const ratio = max > 0 ? clamp(1 - cd / max, 0, 1) : 1;
       const num = cd > 0.04 ? (cd < 1 ? cd.toFixed(1) : String(Math.ceil(cd))) : '';
-      const active = (name === 'overcharge' && p.overchargeT > 0) || (name === 'slow' && p.slowT > 0);
+      const active = (name === 'overcharge' && (p.overchargeT > 0 || p.overchargeCharging)) || (name === 'slow' && p.slowT > 0);
       this.setCool(name, ratio, num, active, p.unworthy && (name === 'bolt' || name === 'sky' || name === 'overcharge' || name === 'slow'));
     }
     const thThrow = p.hammer.state === 'flying' || p.hammer.state === 'returning';
-    this.setCool('throw', thThrow ? 0.15 : 1, thThrow ? '' : '', thThrow, p.unworthy);
-    // charge / transform
+    this.setCool('throw', 1, '', thThrow, p.unworthy);
+    if (this.cache.throwOut !== thThrow) {
+      this.cache.throwOut = thThrow;
+      const ab = document.querySelector('.actionbar .ability[data-action="throw"]');
+      if (ab) {
+        const lbl = ab.querySelector('small'), ico = ab.querySelector('.ico');
+        if (lbl) lbl.textContent = thThrow ? 'RAPPEL' : 'LANCER';
+        if (ico) ico.textContent = thThrow ? '↩' : '↗';
+        ab.classList.toggle('recall-mode', thThrow);
+      }
+      for (const tb of $$('.touch-ui [data-action="throw"]')) {
+        tb.textContent = thThrow ? 'RAPPEL' : 'LANCER';
+        tb.classList.toggle('recall-mode', thThrow);
+      }
+    }
+    // charge / transform / overcharge
     if (this.el.chargeFill) this.el.chargeFill.style.height = (p.charging ? p.chargeP * 100 : 0).toFixed(0) + '%';
+    if (this.el.overchargeFill) this.el.overchargeFill.style.height = (p.overchargeCharging ? p.overchargeP * 100 : 0).toFixed(0) + '%';
+    for (const e of $$('[data-touch-charge="overcharge"]')) e.style.height = (p.overchargeCharging ? p.overchargeP * 100 : 0).toFixed(0) + '%';
+    for (const b of $$('[data-action="overcharge"]')) b.classList.toggle('casting', !!p.overchargeCharging);
     const tfBtn = document.querySelector('[data-action="transform"][data-hold]');
     if (tfBtn) tfBtn.classList.toggle('active', p.transformed);
     const slowmoRatio = p.ultT > 0 ? 1 - p.ultT / (5 + p.skillRank('foudre', 'ultimate')) : clamp(p.awakening / 100, 0, 1);

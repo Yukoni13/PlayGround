@@ -14,6 +14,7 @@ import { NPC, Enemy, Boss, Projectile, Pickup } from './entities.js';
 import { UI } from './ui.js';
 
 const SAVE_KEY = 'thor_serment_save_v2';
+const SETTINGS_KEY = 'thor_serment_settings_v1';
 const _pos = new THREE.Vector3(), _look = new THREE.Vector3();
 
 const VILLAGER_SPOTS = [
@@ -59,12 +60,15 @@ export class Game {
     this.applySize();
 
     // ----- progression & quest state (must exist before UI) -----
+    this.settings = this.loadSettings();
     this.resetState();
     this.ui = new UI(this);
+    this.ui.syncSettings();
     this.world = new World(this.scene, this.lowFx);
     this.fx = new FX(this.scene, this.camera, makeGlowTexture(), this.ui);
     this.audio = new AudioEngine();
     this.input = new Input(canvas, document.body, (name, phase) => this.onAction(name, phase));
+    this.input.setSensitivity(this.settings.sens);
     this.player = new Player(this, START.x, START.z);
     this.player.yaw = START.yaw + Math.PI;
     this.player.camYaw = START.yaw; // camera behind the hero, facing the village
@@ -98,6 +102,21 @@ export class Game {
     this.weatherState = 'cloudy';
     this.autosaveT = 10; this.barrierMsgT = 0; this.zoneLabel = VILLAGE.name.toUpperCase();
     this.muted = false; this.questTarget = { has: false, x: 0, y: 0, z: 0, dist: 0 };
+  }
+
+  /* ============================== SETTINGS ============================ */
+  loadSettings() {
+    let raw = {};
+    try { raw = JSON.parse(localStorage.getItem(SETTINGS_KEY) || '{}') || {}; } catch {}
+    return { sens: clamp(Number(raw.sens) || 1, 0.35, 2) };
+  }
+  setSensitivity(v) {
+    const sens = clamp(Number(v) || 1, 0.35, 2);
+    this.settings.sens = sens;
+    if (this.input) this.input.setSensitivity(sens);
+    try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(this.settings)); } catch {}
+    if (this.ui) this.ui.syncSettings();
+    return sens;
   }
 
   /* ============================ QUICK HELPERS ========================= */
@@ -291,7 +310,7 @@ export class Game {
       case 'recall': if (down) p.recallHammer(); break;
       case 'bolt': if (down) p.castBolt(); break;
       case 'skystrike': if (down) p.castSkyStrike(); break;
-      case 'overcharge': if (down) p.castOvercharge(); break;
+      case 'overcharge': if (down) p.startOverchargeCharge(); else p.releaseOverchargeCharge(false); break;
       case 'ultimate': if (down) p.activateUltimate(); break;
       case 'slow': if (down) p.castSlow(); break;
       case 'teleport': if (down) p.castTeleport(); break;
@@ -304,7 +323,7 @@ export class Game {
   }
   handleJump() {
     const p = this.player, g = this;
-    if (p.charging || !p.alive) return;
+    if (p.charging || p.overchargeCharging || !p.alive) return;
     if (p.flying) return;
     if (p.grounded && (!p.action || p.action.type !== 'slam')) {
       p.vy = 9.8; p.grounded = false; p.action = p.action && p.action.type === 'slam' ? p.action : null;
@@ -325,6 +344,7 @@ export class Game {
     if (!this.started || this.deathShown || this.ui.dialogueOpen) return;
     this.panel = name; this.ui.openPanelEl(name); this.audio.ui();
     this.ui.setPrompt(null);
+    if (this.player) this.player.cancelCharges();
     if (this.input) this.input.clearHolds();
   }
   resume() { this.closePanels(); }

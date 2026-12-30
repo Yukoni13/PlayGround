@@ -18,15 +18,23 @@ python3 -m http.server 8080
 | Se déplacer / viser | `WASD` / souris | Joystick / glisser sur l’écran |
 | Frapper | Clic gauche ou `J` | Bouton marteau |
 | Coup lourd / Fracas | Clic droit ou `L` / `G` | `LOURD` / `◎` |
-| Lancer / Rappeler Mjölnir | `C` / `R` | `LANCER` / `↩` |
+| Lancer / Rappeler Mjölnir | `C` pour lancer, puis `C` à nouveau (ou `R`) pour rappeler | `LANCER` (devient `RAPPEL` une fois le marteau lancé) |
 | Foudre / Foudre céleste | `F` / `H` | `ϟ` / `⌁` |
-| Surcharge / Tempête | `B` / `U` | `⚡` / `✺` |
+| Surcharge (maintenir pour charger, relâcher pour libérer) / Tempête | Maintenir `B` / `U` | Maintenir `⚡` / `✺` |
 | Ruée / Téléportation / Ralenti | `V` / `Q` / `T` | `RUÉE` / `⌖` / `◷` |
 | Parer / Éveil (maintenir) | `Z` / `X` | `PARER` / `♜` |
 | Saut / Vol | `Espace` (puis maintenir en l’air) | `VOL` |
 | Sprint / Descendre en vol | `Maj` | — |
 | Interagir | `E` | `E · PARLER` |
 | Compétences / Carte / Pause | `P` ou `Tab` / `M` / `Échap` | Boutons en haut à droite |
+
+La **sensibilité de la caméra** se règle dans le menu Pause (curseur de 0,40× à 2,00×). Le réglage est mémorisé sur l’appareil.
+
+## Astuces de combat
+
+- **Surcharge** : maintenez `B` (ou le bouton `⚡` sur mobile) pour charger la foudre, puis relâchez. Une charge complète déclenche automatiquement la Surcharge, plus longue et plus puissante ; un appui trop bref est ignoré.
+- **Mjölnir** : `C` lance le marteau. Tant qu’il est en vol, le bouton affiche `RAPPEL` : appuyez à nouveau sur `C` (ou sur le bouton) pour le rappeler immédiatement. `R` reste disponible au clavier.
+- **Éveil** : maintenez `X` (ou `♜` sur mobile) jusqu’à remplir la jauge, puis relâchez.
 
 ## Contenu
 
@@ -37,7 +45,8 @@ python3 -m http.server 8080
 - PNJ à sauver, affamés à nourrir, prisonniers à libérer, discussions contextuelles.
 - Combat complet : combos, garde brisée, parade, vol de Mjölnir avec rebonds et retour, pouvoirs de foudre, transformation « Éveil » et ultime.
 - Interface française, HUD, boussole, minimap, carte, sauvegarde locale automatique et manuelle.
-- Commandes tactiles dédiées (portrait et paysage) et audio procédural WebAudio.
+- Personnages procéduraux retravaillés (visages, chevelure, armures et armes sculptés) et interface tactile dédiée, plus lisible en portrait comme en paysage.
+- Audio procédural WebAudio.
 
 <!-- omgithub:readme:start -->
 ## 🚀 Build, play, and remix with OMGithub
