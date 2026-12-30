@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#070b12" />
+  <meta name="description" content="THOR — L'Éveil du Tonnerre : action-aventure 3D en monde ouvert avec Mjölnir physique, foudre, vol, téléportation et système de dignité." />
+  <title>THOR — L'Éveil du Tonnerre</title>
+  <link rel="stylesheet" href="vendor/fonts/fonts.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- SVG icon sprite -->
+  <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13.2 1.8 4.2 13.6h5.5L8.4 22.2l9.4-12h-5.6z" fill="currentColor"/></symbol>
+    <symbol id="i-hammer" viewBox="0 0 24 24"><path d="M13.6 2.2 21.8 9l-2.8 3.4-2.2-1.9-1.1 1.2 5 5-2.6 2.7-5.1-5-7 7.8-2.2-2 7.6-7.2-1.8-2.2 1.2-1.1L8.9 7.6z" fill="currentColor"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 2 4 5v6.2c0 4.9 3.3 8.8 8 10.8 4.7-2 8-5.9 8-10.8V5zm0 2.3 6 2.2v4.7c0 3.8-2.4 6.9-6 8.7-3.6-1.8-6-4.9-6-8.7V6.5z" fill="currentColor"/><path d="m11 8 3.5 4h-2.2l.8 4L9 12h2.2z" fill="currentColor"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M12 3 2.5 11h2.7v9.5h5V15h3.6v5.5h5V11h2.7z" fill="currentColor"/></symbol>
+    <symbol id="i-skull" viewBox="0 0 24 24"><path d="M12 2.5C7 2.5 3.5 6 3.5 10.6c0 2.6 1.2 4.5 3 5.8v3.3c0 .8.6 1.3 1.3 1.3h1.4v-2.6h1.6V21h2.4v-2.6h1.6V21h1.4c.7 0 1.3-.5 1.3-1.3v-3.3c1.8-1.3 3-3.2 3-5.8C20.5 6 17 2.5 12 2.5zm-3.4 9.2a1.7 1.7 0 1 1 0-3.4 1.7 1.7 0 0 1 0 3.4zm6.8 0a1.7 1.7 0 1 1 0-3.4 1.7 1.7 0 0 1 0 3.4zM12 13.3l1.2 2.4h-2.4z" fill="currentColor"/></symbol>
+    <symbol id="i-crystal" viewBox="0 0 24 24"><path d="m12 1.6 5.7 6.8L12 22.6 6.3 8.4zM8.2 8.4 12 17.9l3.8-9.5L12 4.3z" fill="currentColor"/></symbol>
+    <symbol id="i-boss" viewBox="0 0 24 24"><path d="m2 18 1.4-10 4.4 3.6L12 3l4.2 8.6L20.6 8 22 18zM4 19.5h16V22H4z" fill="currentColor"/></symbol>
+    <symbol id="i-rune" viewBox="0 0 24 24"><path d="M5 21 9 3h2.4v7.2L16.8 3h2.8l-6 8 6 10h-3l-5.2-8.7L11.4 21z" fill="currentColor"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path d="M5 2h2v20H5zm2 1h12l-2.7 4.5L19 12H7z" fill="currentColor"/></symbol>
+    <symbol id="i-chain" viewBox="0 0 24 24"><path d="m13.5 2-1.8 7.4L7 8l3 4-3.2 2.3 6.8-.6L12 22l7.5-10.3-5.1 1L18 7l-4.5-1.2z" fill="currentColor"/></symbol>
+    <symbol id="i-sky" viewBox="0 0 24 24"><path d="M6.5 15.5h11a4 4 0 0 0 .5-8 6 6 0 0 0-11.4 1.7A3.3 3.3 0 0 0 6.5 15.5z" fill="currentColor" opacity=".55"/><path d="M13 12 8.8 18h3l-.8 4 5-6.7h-3.2z" fill="currentColor"/></symbol>
+    <symbol id="i-overcharge" viewBox="0 0 24 24"><path d="M12 2 5 5v6c0 5 3 9 7 11 4-2 7-6 7-11V5zm-.8 4.5L14.8 10h-2.6l.8 5-3.8-4.6h2.5z" fill="currentColor"/></symbol>
+    <symbol id="i-ultimate" viewBox="0 0 24 24"><path d="M12 2c1 3 3 4.5 5 6.5A7.5 7.5 0 0 1 19.5 14a7.5 7.5 0 0 1-15 0c0-2.7 1.4-4.6 3-6.1.3 1.8 1 2.8 2 3.6C9.2 8 10.3 4.5 12 2z" fill="currentColor"/><path d="M12 11.5c1.5 1.6 2.8 2.8 2.8 4.8a2.8 2.8 0 0 1-5.6 0c0-1.6.9-2.6 2-4.1.2.8.5 1.3.8 1.7.3-.8.3-1.5 0-2.4z" fill="#0b1220"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M6 4h4.5v16H6zm7.5 0H18v16h-4.5z" fill="currentColor"/></symbol>
+    <symbol id="i-map" viewBox="0 0 24 24"><path d="m2.5 5.5 6-2.3 7 2.5 6-2.2v15l-6 2.3-7-2.4-6 2.1zm6 1v10.6l7 2.4V8.9z" fill="currentColor"/></symbol>
+    <symbol id="i-skills" viewBox="0 0 24 24"><path d="M12 2 9.2 8.2 2.5 9l5 4.6L6 20.5 12 17l6 3.5-1.5-6.9 5-4.6-6.7-.8zm0 2.8 1.8 4 4.4.5-3.3 3 1 4.6-3.9-2.3-3.9 2.3 1-4.6-3.3-3 4.4-.5z" fill="currentColor"/></symbol>
+    <symbol id="i-slow" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm1 10.6 4 2.4-1 1.7-5-3V6h2z" fill="currentColor"/></symbol>
+    <symbol id="i-wing" viewBox="0 0 24 24"><path d="M2 15c4.5-.5 7-2.5 9.5-6.5C13 5.7 16 3.5 22 3c-1.2 3.5-2 7.2-4.5 9.5-2 1.9-4.5 2.4-7 2.3L9 20.5H6.5l1.2-5.8C5.8 15 3.9 15.2 2 15z" fill="currentColor"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><path d="M11 2h2v3.1a7 7 0 0 1 5.9 5.9H22v2h-3.1a7 7 0 0 1-5.9 5.9V22h-2v-3.1A7 7 0 0 1 5.1 13H2v-2h3.1A7 7 0 0 1 11 5.1zm1 5a5 5 0 1 0 0 10 5 5 0 0 0 0-10zm0 3a2 2 0 1 1 0 4 2 2 0 0 1 0-4z" fill="currentColor"/></symbol>
+    <symbol id="i-tp" viewBox="0 0 24 24"><path d="M12 1.5 14.6 9h5.9l-4.8 3.6 1.8 7.4L12 15.8 6.5 20l1.8-7.4L3.5 9h5.9z" fill="currentColor"/></symbol>
+    <symbol id="i-pull" viewBox="0 0 24 24"><path d="M4 4h2v9a4 4 0 0 0 4 4h6.2l-2.6-2.6 1.4-1.4L20.4 18l-5.4 5-1.4-1.4 2.6-2.6H10a6 6 0 0 1-6-6z" fill="currentColor"/></symbol>
+    <symbol id="i-recall" viewBox="0 0 24 24"><path d="M12 4a8 8 0 1 1-7.4 5H2l3.6-4.5L9.3 9H6.8A6 6 0 1 0 12 6z" fill="currentColor"/><path d="m13 6-4 6h3l-1 5 5-7h-3z" fill="currentColor"/></symbol>
+    <symbol id="i-parry" viewBox="0 0 24 24"><path d="M12 2 4 5.5v5.7c0 4.7 3.2 8.8 8 10.8 4.8-2 8-6.1 8-10.8V5.5zm-1.2 14.3-4-4 1.5-1.5 2.5 2.5 5.3-5.7 1.5 1.4z" fill="currentColor"/></symbol>
+    <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 21S3 15.5 3 9.2A5.2 5.2 0 0 1 12 6a5.2 5.2 0 0 1 9 3.2C21 15.5 12 21 12 21z" fill="currentColor"/></symbol>
+    <symbol id="i-camp" viewBox="0 0 24 24"><path d="M12 3 1.5 21h7.2L12 15l3.3 6h7.2z" fill="currentColor"/></symbol>
+    <symbol id="i-mute" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zm12.5 3 2.8-2.8-1.4-1.4-2.8 2.8-2.8-2.8-1.4 1.4 2.8 2.8-2.8 2.8 1.4 1.4 2.8-2.8 2.8 2.8 1.4-1.4z" fill="currentColor"/></symbol>
+    <symbol id="i-sound" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9zm11 3a3.5 3.5 0 0 0-1.6-2.9v5.8A3.5 3.5 0 0 0 15 12zm-1.6-7.2v2.1a6 6 0 0 1 0 10.2v2.1a8 8 0 0 0 0-14.4z" fill="currentColor"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m5.5 4 6.5 6.5L18.5 4 20 5.5 13.5 12l6.5 6.5-1.5 1.5-6.5-6.5L5.5 20 4 18.5 10.5 12 4 5.5z" fill="currentColor"/></symbol>
+  </svg>
+
+  <div id="app">
+    <canvas id="game-canvas" aria-label="Monde 3D de Thor"></canvas>
+
+    <!-- full-screen cinematic / state overlays for 3D scene -->
+    <div id="fx-layer" aria-hidden="true">
+      <div id="fx-vignette"></div>
+      <div id="fx-slowmo"></div>
+      <div id="fx-transform"></div>
+      <div id="fx-charge"></div>
+      <div id="fx-damage"></div>
+      <div id="fx-flash"></div>
+    </div>
+    <div id="float-layer" aria-hidden="true"></div>
+
+    <!-- ================= HUD ================= -->
+    <div id="hud" class="hidden">
+      <div id="hud-left" class="hud-panel">
+        <div class="portrait-wrap">
+          <div class="portrait">
+            <svg viewBox="0 0 64 64" aria-hidden="true">
+              <circle cx="32" cy="32" r="30" fill="none" stroke="currentColor" stroke-width="1.4" opacity=".55"/>
+              <path d="M32 7 36 25l15-7-10 12 14 6-16 1 3 15-10-12-10 12 3-15-16-1 14-6L13 18l15 7z" fill="currentColor" opacity=".92"/>
+              <circle cx="32" cy="32" r="5" fill="#0b1220" stroke="currentColor" stroke-width="1.4"/>
+            </svg>
+          </div>
+          <span id="lvl-badge" title="Niveau">1</span>
+        </div>
+        <div class="vitals">
+          <div class="vital-top">
+            <span class="char-name">THOR</span>
+            <span id="dignity-chip" class="dignity-chip worthy">DIGNE</span>
+            <span id="level-txt">Niv. 1 · 0 PX</span>
+          </div>
+          <div class="bar hp">
+            <div class="bar-fill" id="bar-hp"></div>
+            <div class="bar-label"><b>Vie</b><em id="txt-hp">180 / 180</em></div>
+          </div>
+          <div class="bar energy">
+            <div class="bar-fill" id="bar-energy"></div>
+            <div class="bar-label"><b>Foudre</b><em id="txt-energy">100</em></div>
+          </div>
+          <div class="mini-bars">
+            <div class="mini flight" title="Endurance de vol"><i id="bar-flight"></i><span>Vol</span></div>
+            <div class="mini slow" title="Jauge de ralentissement"><i id="bar-slow"></i><span>Ralenti</span></div>
+            <div class="mini trans" title="Jauge de transformation"><i id="bar-trans"></i><span>Transcend.</span></div>
+          </div>
+          <div class="honor-wrap" id="honor-wrap">
+            <div class="honor-head"><span><svg class="ic"><use href="#i-shield"/></svg> Honneur</span><span id="honor-txt">100 / 100</span></div>
+            <div class="honor-track"><i id="bar-honor"></i><span class="honor-runes">ᛉ ᛏ ᛟ ᚦ</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="hud-top">
+        <div id="compass">
+          <div id="compass-window"><div id="compass-track"></div></div>
+          <div id="compass-center"></div>
+          <div id="compass-objective"><span class="obj-icon" id="obj-icon"><svg class="ic"><use href="#i-camp"/></svg></span><span id="obj-text">Explorez Havnholm</span><span id="obj-dist"></span></div>
+        </div>
+      </div>
+
+      <div id="hud-right">
+        <div id="world-info" title="Cycle jour / nuit et météo">
+          <span id="weather-icon" class="wi">☀</span>
+          <div><b id="clock">16:30</b><span id="weather-label">Éclaircies</span></div>
+        </div>
+        <button id="btn-mute" class="hud-icon-btn" title="Son (N)" aria-label="Couper le son"><svg class="ic"><use href="#i-sound"/></svg></button>
+        <button id="btn-map" class="hud-icon-btn" title="Carte du monde (M)" aria-label="Carte"><svg class="ic"><use href="#i-map"/></svg></button>
+        <button id="btn-skills" class="hud-icon-btn" title="Arbre de compétences (B)" aria-label="Compétences"><svg class="ic"><use href="#i-skills"/></svg><span id="skill-dot" class="dot hidden"></span></button>
+        <button id="btn-pause" class="hud-icon-btn" title="Pause (Échap)" aria-label="Pause"><svg class="ic"><use href="#i-pause"/></svg></button>
+      </div>
+
+      <div id="reticle"><span></span></div>
+
+      <div id="boss-bar" class="hidden">
+        <div class="boss-title"><span class="boss-rune">ᛉ</span><b id="boss-name">LE COLOSSE DU CRÉPUSCULE</b><span class="boss-rune">ᛉ</span></div>
+        <div class="boss-sub" id="boss-sub">Gardien de la Cime · Phase I</div>
+        <div class="boss-track"><i id="boss-fill"></i><span class="boss-ticks"></span></div>
+      </div>
+
+      <div id="controls-hint">
+        <div class="ch-title"><span>COMMANDES</span><em>ZQSD / WASD · Souris</em></div>
+        <div class="ch-grid">
+          <span><kbd>Clic G</kbd> Attaque</span><span><kbd>Clic D</kbd> Coup lourd</span><span><kbd>L</kbd> Lancer</span>
+          <span><kbd>R</kbd> Rappel</span><span><kbd>X</kbd> Attraction</span><span><kbd>E</kbd> Interaction</span>
+          <span><kbd>Espace</kbd> Saut</span><span><kbd>Maj</kbd> Ruée</span><span><kbd>C</kbd> Parade</span>
+        </div>
+      </div>
+
+      <div id="desktop-powers" class="hud-panel">
+        <div class="dp-head"><span>POUVOIRS</span><em id="dp-state">Éveillé</em></div>
+        <div id="desktop-abilities" class="dp-abilities"></div>
+        <div id="desktop-quick" class="dp-quick"></div>
+      </div>
+
+      <div id="ult-bar" class="side-jauge" title="Jauge ultime"><i id="bar-ult"></i><span>ULTIME</span></div>
+
+      <button id="btn-charge" aria-label="Maintenir pour charger la transformation">
+        <svg class="charge-ring" viewBox="0 0 100 100" aria-hidden="true">
+          <circle class="ring-bg" cx="50" cy="50" r="45"/>
+          <circle class="ring-fill" id="charge-ring-fill" cx="50" cy="50" r="45"/>
+        </svg>
+        <span class="charge-inner">
+          <svg class="ic charge-hammer"><use href="#i-hammer"/></svg>
+          <b id="charge-label">CHARGE</b>
+          <em id="charge-sub">Maintenir G</em>
+        </span>
+        <span class="charge-sparks"></span>
+      </button>
+
+      <button id="interact-chip" class="hidden"><span class="key" id="interact-key">E</span><span id="interact-text">Interagir</span></button>
+
+      <div id="mobile-power-row"></div>
+
+      <div id="xp-bar"><i id="xp-fill"></i><span id="xp-text">Niveau 1 · 0 / 100 XP</span></div>
+    </div>
+
+    <!-- ================= TOUCH CONTROLS ================= -->
+    <div id="touch-controls" class="hidden">
+      <div id="joystick-zone">
+        <div id="joystick-base"><span class="joy-arrow up">▲</span><span class="joy-arrow down">▼</span><span class="joy-arrow left">◀</span><span class="joy-arrow right">▶</span><div id="joystick-knob"></div></div>
+      </div>
+      <div id="touch-main">
+        <button class="tbtn t-attack" data-act="attack" aria-label="Attaque"><svg class="ic"><use href="#i-hammer"/></svg><span>Attaque</span></button>
+        <button class="tbtn t-heavy" data-act="heavy" aria-label="Coup lourd"><svg class="ic"><use href="#i-bolt"/></svg><span>Lourd</span></button>
+        <button class="tbtn t-jump" data-act="jump" aria-label="Sauter"><span class="glyph">⤒</span><span>Saut</span></button>
+        <button class="tbtn t-throw" data-act="throw" aria-label="Lancer ou rappeler Mjölnir"><svg class="ic"><use href="#i-hammer"/></svg><span id="t-throw-label">Lancer</span></button>
+        <button class="tbtn t-dash" data-act="dash" aria-label="Ruée"><span class="glyph">»</span><span>Ruée</span></button>
+      </div>
+      <div id="touch-labels"><span>Glisser pour se déplacer</span></div>
+    </div>
+
+    <!-- ================= TITLE ================= -->
+    <div id="overlay-title" class="overlay visible">
+      <div class="title-shade"></div>
+      <div class="title-content">
+        <div class="title-kicker"><span class="k-line"></span><svg class="ic"><use href="#i-bolt"/></svg> SAGA NORDIQUE EN MONDE OUVERT <span class="k-line"></span></div>
+        <h1 class="title-main">
+          <span class="title-thor" data-text="THOR">THOR</span>
+          <span class="title-sub">L’ÉVEIL DU TONNERRE</span>
+        </h1>
+        <p class="title-lead">Chevauchez la tempête. Soulevez Mjölnir. Protégez les innocents de Midgard — ou perdez la faveur du tonnerre.</p>
+        <div class="title-features">
+          <div class="tf"><svg class="ic"><use href="#i-hammer"/></svg><div><b>Mjölnir physique</b><span>Lancer, ricochets, impacts et rappel magnétique</span></div></div>
+          <div class="tf"><svg class="ic"><use href="#i-shield"/></svg><div><b>Dignité & rédemption</b><span>Épargnez les innocents, regagnez votre honneur</span></div></div>
+          <div class="tf"><svg class="ic"><use href="#i-bolt"/></svg><div><b>Foudre & transcendance</b><span>Vol, téléportation, ralenti et tempête ultime</span></div></div>
+          <div class="tf"><svg class="ic"><use href="#i-crystal"/></svg><div><b>Un monde à libérer</b><span>Villages, camps, cristaux, ruines et un colosse</span></div></div>
+        </div>
+        <div class="title-actions">
+          <button id="start-btn" class="btn-primary" aria-label="Start"><span>Commencer l’aventure</span><small>Entrée</small></button>
+          <button id="btn-title-help" class="btn-ghost"><span>Commandes & pouvoirs</span></button>
+        </div>
+        <div class="title-platforms"><span>Clavier & souris</span><i></i><span>Tactile</span><i></i><span>Audio procédural</span><i></i><span>3D temps réel</span></div>
+      </div>
+      <div class="title-corner tl"></div><div class="title-corner tr"></div><div class="title-corner bl"></div><div class="title-corner br"></div>
+      <div class="title-version">CHAPITRE I · MIDGARD ASSIÉGÉ <span>v1.0</span></div>
+      <div id="title-help" class="hidden">
+        <div class="th-head"><b>COMMANDES & POUVOIRS</b><button id="title-help-close" class="close-x" aria-label="Fermer"><svg class="ic"><use href="#i-close"/></svg></button></div>
+        <div class="th-grid">
+          <div><h4>Se déplacer</h4><p><kbd>ZQSD</kbd>/<kbd>WASD</kbd> courir · <kbd>Souris</kbd> caméra · <kbd>Espace</kbd> saut · <kbd>Maj</kbd> ruée</p></div>
+          <div><h4>Mjölnir</h4><p><kbd>Clic G</kbd>/<kbd>J</kbd> combo · <kbd>Clic D</kbd>/<kbd>K</kbd> coup lourd · <kbd>L</kbd> lancer · <kbd>R</kbd> rappel · <kbd>X</kbd> attraction</p></div>
+          <div><h4>Foudre</h4><p><kbd>1</kbd> chaîne d’éclairs · <kbd>2</kbd> frappe du ciel · <kbd>3</kbd> surcharge · <kbd>4</kbd> Tempête du Tonnerre</p></div>
+          <div><h4>Héros</h4><p><kbd>F</kbd> vol · <kbd>T</kbd> téléportation visée · <kbd>Y</kbd> repère · <kbd>V</kbd> ralenti · <kbd>C</kbd> parade · <kbd>G</kbd> maintenir pour la transformation</p></div>
+          <div><h4>Explorer</h4><p><kbd>E</kbd> aider / donner / saisir · <kbd>M</kbd> carte · <kbd>B</kbd> arbre de compétences · <kbd>Échap</kbd> pause</p></div>
+          <div><h4>Dignité</h4><p>Ne blessez jamais un innocent : Mjölnir vous abandonnerait. Accomplissez de bonnes actions pour remplir votre honneur et la ressaisir.</p></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= PAUSE ================= -->
+    <div id="overlay-pause" class="overlay modal-overlay hidden">
+      <div class="modal pause-modal">
+        <button class="close-x modal-close" data-close="pause" aria-label="Reprendre"><svg class="ic"><use href="#i-close"/></svg></button>
+        <div class="modal-kicker">LE TONNERRE RETIENT SON SOUFFLE</div>
+        <h2 class="modal-title">PAUSE</h2>
+        <div class="pause-stats" id="pause-stats"></div>
+        <div class="pause-actions">
+          <button class="btn-primary" id="btn-resume"><span>Reprendre l’aventure</span><small>Échap</small></button>
+          <button class="btn-ghost" id="btn-pause-skills"><span>Arbre de compétences</span><small>B</small></button>
+          <button class="btn-ghost" id="btn-pause-map"><span>Carte de Midgard</span><small>M</small></button>
+          <button class="btn-ghost" id="btn-pause-mute"><span id="pause-mute-label">Couper le son</span><small>N</small></button>
+          <button class="btn-ghost danger" id="btn-respawn"><span>Renaître à Havnholm</span></button>
+        </div>
+        <div class="pause-help">
+          <h4>AIDE-MÉMOIRE</h4>
+          <div class="ph-grid">
+            <span><kbd>Clic G</kbd> Attaque</span><span><kbd>Clic D</kbd> Coup lourd / plongeon</span><span><kbd>L</kbd> Lancer Mjölnir</span><span><kbd>R</kbd> Rappel</span>
+            <span><kbd>X</kbd> Attraction vers Mjölnir</span><span><kbd>E</kbd> Interagir</span><span><kbd>F</kbd> Vol</span><span><kbd>T</kbd> Téléport. visée</span>
+            <span><kbd>Y</kbd> Téléport. repère</span><span><kbd>V</kbd> Ralenti</span><span><kbd>C</kbd> Parade</span><span><kbd>G</kbd> (maintenir) Transcendance</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= SKILLS ================= -->
+    <div id="overlay-skills" class="overlay modal-overlay hidden">
+      <div class="modal skills-modal">
+        <button class="close-x modal-close" data-close="skills" aria-label="Fermer"><svg class="ic"><use href="#i-close"/></svg></button>
+        <div class="skills-head">
+          <div>
+            <div class="modal-kicker">FORGEZ VOTRE LÉGENDE</div>
+            <h2 class="modal-title">ARBRE DE COMPÉTENCES</h2>
+          </div>
+          <div class="skills-meta">
+            <div class="meta-box"><span>Niveau</span><b id="sk-level">1</b></div>
+            <div class="meta-box gold"><span>Points disponibles</span><b id="sk-points">0</b></div>
+            <div class="meta-xp"><div class="meta-xp-track"><i id="sk-xp-fill"></i></div><span id="sk-xp-text">0 / 100 XP</span></div>
+          </div>
+        </div>
+        <div class="passives-row" id="passives-row"></div>
+        <div class="tree-wrap">
+          <div class="tree-cols" id="tree-cols"></div>
+        </div>
+        <div class="skills-foot"><span id="sk-hint">Cliquez sur une compétence pour dépenser un point.</span><button class="btn-ghost small" id="btn-skills-close"><span>Retour au combat</span><small>B</small></button></div>
+      </div>
+    </div>
+
+    <!-- ================= MAP ================= -->
+    <div id="overlay-map" class="overlay modal-overlay hidden">
+      <div class="modal map-modal">
+        <button class="close-x modal-close" data-close="map" aria-label="Fermer"><svg class="ic"><use href="#i-close"/></svg></button>
+        <div class="map-head">
+          <div>
+            <div class="modal-kicker">TERRES DE MIDGARD</div>
+            <h2 class="modal-title">CARTE DU MONDE</h2>
+          </div>
+          <div class="map-legend">
+            <span><i class="lg home"></i>Village</span><span><i class="lg camp"></i>Camp</span><span><i class="lg crystal"></i>Cristal</span><span><i class="lg boss"></i>Boss</span><span><i class="lg hammer"></i>Mjölnir</span><span><i class="lg waypoint"></i>Repère</span>
+          </div>
+        </div>
+        <div class="map-body">
+          <div class="map-frame"><canvas id="map-canvas" width="720" height="720"></canvas><div id="map-hover"></div></div>
+          <div class="map-side">
+            <p class="map-tip">Cliquez sur la carte pour placer un <b>repère</b>. Cliquez sur un lieu pour le cibler. Utilisez ensuite la <b>Téléportation éclair</b> (<kbd>Y</kbd>) pour vous y rendre.</p>
+            <div id="map-target" class="map-target"><span>REPÈRE ACTUEL</span><b id="map-target-name">Aucun</b><em id="map-target-dist"></em></div>
+            <div id="map-list" class="map-list"></div>
+            <div class="map-actions">
+              <button class="btn-primary compact" id="btn-map-teleport"><span>Téléportation éclair</span><small>Y</small></button>
+              <button class="btn-ghost compact" id="btn-map-clear"><span>Effacer le repère</span></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ================= VICTORY ================= -->
+    <div id="overlay-victory" class="overlay modal-overlay hidden">
+      <div class="modal victory-modal">
+        <div class="victory-rays"></div>
+        <div class="modal-kicker">LE COLOSSE EST TOMBÉ</div>
+        <h2 class="victory-title">LA TEMPÊTE S’APAISE</h2>
+        <p class="victory-lead">Le Crépuscule reflue sur la Cime. Midgard respire, et les bardes chanteront ce jour pendant mille hivers.</p>
+        <div class="victory-stats" id="victory-stats"></div>
+        <button class="btn-primary" id="btn-victory-continue"><span>Continuer à explorer Midgard</span><small>Entrée</small></button>
+      </div>
+    </div>
+
+    <!-- ================= DEATH ================= -->
+    <div id="overlay-dead" class="overlay modal-overlay hidden">
+      <div class="modal dead-modal">
+        <div class="modal-kicker red">MÊME LES DIEUX PEUVENT CHOIR</div>
+        <h2 class="modal-title red">THOR EST TOMBÉ</h2>
+        <p class="death-lead" id="death-lead">Le tonnerre gronde encore… Havnholm vous attend pour un nouveau départ.</p>
+        <button class="btn-primary" id="btn-revive"><span>Renaître à Havnholm</span></button>
+      </div>
+    </div>
+
+    <div id="toast-layer" aria-live="polite"></div>
+    <div id="event-banner" class="hidden"><span class="eb-kicker"></span><b class="eb-title"></b><span class="eb-sub"></span></div>
+
+    <!-- Loading -->
+    <div id="loading">
+      <div class="loading-rune">ᛏ</div>
+      <div class="loading-title">THOR</div>
+      <div class="loading-sub">La foudre s’éveille…</div>
+      <div class="loading-track"><i></i></div>
+      <div class="loading-err hidden" id="loading-err"></div>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
