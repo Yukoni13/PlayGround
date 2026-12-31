@@ -306,7 +306,7 @@ export class Game {
       case 'attack': if (down) p.lightAttack(); break;
       case 'heavy': if (down) p.heavyAttack(); break;
       case 'slam': if (down) p.slamAttack(); break;
-      case 'throw': if (down) p.throwHammer(); break;
+      case 'throw': if (down) p.startThrowAim(); else p.releaseThrowAim(); break;
       case 'recall': if (down) p.recallHammer(); break;
       case 'bolt': if (down) p.castBolt(); break;
       case 'skystrike': if (down) p.castSkyStrike(); break;
@@ -345,7 +345,7 @@ export class Game {
     this.panel = name; this.ui.openPanelEl(name); this.audio.ui();
     this.ui.setPrompt(null);
     if (this.player) this.player.cancelCharges();
-    if (this.input) this.input.clearHolds();
+    if (this.input) { this.input.clearHolds(); this.input.closePowersDrawer(); }
   }
   resume() { this.closePanels(); }
   closePanels() {
@@ -908,7 +908,8 @@ export class Game {
   /* ============================== CAMERA ============================== */
   updateCamera(dt, snap = false) {
     const p = this.player, cam = this.camera;
-    const dist = p.camZoom, cp = p.camPitch, cy = p.camYaw;
+    const aimK = clamp(p.aimZoom || 0, 0, 1);
+    const dist = Math.max(3.4, p.camZoom - aimK * 2.6), cp = p.camPitch, cy = p.camYaw;
     const tx = p.x, ty = p.y + 1.72 + (p.flying ? 0.45 : 0), tz = p.z;
     const ox = Math.sin(cy) * Math.cos(cp) * dist, oy = Math.sin(cp) * dist + 0.4, oz = Math.cos(cy) * Math.cos(cp) * dist;
     // pull the camera in when a tall obstacle stands between Thor and the lens
@@ -953,7 +954,7 @@ export class Game {
     _look.set(tx, ty + 0.2, tz);
     cam.lookAt(_look);
     if (s > 0.002) cam.rotateZ(Math.sin(this.worldTime * 44) * s * 0.012);
-    const targetFov = 58 + (p.transformed ? 2.5 : 0) + (p.dashT > 0 ? 4 : 0) + (p.flying ? 2 : 0) + (p.ultT > 0 ? 1.5 : 0);
+    const targetFov = 58 - aimK * 11 + (p.transformed ? 2.5 : 0) + (p.dashT > 0 ? 4 : 0) + (p.flying ? 2 : 0) + (p.ultT > 0 ? 1.5 : 0);
     cam.fov = damp(cam.fov, targetFov, 5, dt); cam.updateProjectionMatrix();
     this.shake = Math.max(0, s - dt * (2.4 + s * 2.2));
   }

@@ -30,6 +30,7 @@ export class Player {
     this.charging = false; this.chargeP = 0;
     this.overchargeCharging = false; this.overchargeP = 0; this.overchargePow = 1;
     this.aimTarget = null;
+    this.throwAiming = false; this.throwCharge = 0; this.aimZoom = 0;
     this.cd = { bolt: 0, sky: 0, slam: 0, overcharge: 0, slow: 0, teleport: 0, dash: 0 };
     this.action = null; this.combo = 0; this.comboT = 0;
     this.grounded = true; this.flying = false;
@@ -76,6 +77,7 @@ export class Player {
     this.vx = this.vy = this.vz = 0; this.yaw = Math.PI + 0.2;
     this.action = null; this.combo = 0; this.comboT = 0; this.charging = false; this.chargeP = 0;
     this.overchargeCharging = false; this.overchargeP = 0; this.overchargePow = 1;
+    this.throwAiming = false; this.throwCharge = 0; this.aimZoom = 0;
     this.grounded = true; this.flying = false; this.invulnT = 1.2; this.hitStun = 0; this.dashT = 0; this.parryT = 0; this.parryCd = 0;
     this.transformed = false; this.transformT = 0; this.transformPow = 1; this.overchargeT = 0; this.slowT = 0; this.ultT = 0;
     this.aimTarget = null;
@@ -92,8 +94,9 @@ export class Player {
   updateCameraInput(dt) {
     const inp = this.game.input;
     const c = inp.consumeCamera();
-    this.camYaw -= c.dx * 0.95;
-    this.camPitch = clamp(this.camPitch + c.dy * 0.72, 0.06, 1.08);
+    const sens = 1 - 0.32 * clamp(this.aimZoom, 0, 1);
+    this.camYaw -= c.dx * 0.95 * sens;
+    this.camPitch = clamp(this.camPitch + c.dy * 0.72 * sens, 0.06, 1.08);
     const k = inp.getCamKeys(dt);
     this.camYaw -= k.yaw; this.camPitch = clamp(this.camPitch + k.pitch, 0.06, 1.08);
     this.camZoom = clamp(this.camZoom + inp.consumeZoom(), 4.8, 14.5);
@@ -101,9 +104,10 @@ export class Player {
 
   faceAim() { this.yaw = normAngle(this.camYaw + Math.PI); }
   updateAimTarget() {
-    if (!this.alive || this.unworthy || this.hammer.state !== 'held' || this.game.over) { this.aimTarget = null; return; }
+    if (!this.throwAiming || !this.alive || this.unworthy || this.hammer.state !== 'held' || this.game.over) { this.aimTarget = null; return; }
     const cf = this.camForward;
-    this.aimTarget = this.game.findTargetInCone(this.x, this.z, cf.x, cf.z, 36, 0.78, true) || null;
+    const range = 34 + 16 * this.throwCharge;
+    this.aimTarget = this.game.findTargetInCone(this.x, this.z, cf.x, cf.z, range, 0.8 + 0.08 * this.throwCharge, true) || null;
   }
   syncGroup() {
     this.group.position.set(this.x, this.y, this.z);
@@ -114,7 +118,7 @@ export class Player {
   update(dt, time) {
     const g = this.game, inp = g.input, r = this.rig;
     this.updateCameraInput(dt);
-    this.updateAimTarget();
+    this.aimZoom = damp(this.aimZoom, this.throwAiming ? 1 : 0, 11, dt);
     // cooldowns & timers
     for (const k in this.cd) this.cd[k] = Math.max(0, this.cd[k] - dt);
     this.comboT -= dt; if (this.comboT <= 0) this.combo = 0;
@@ -130,6 +134,17 @@ export class Player {
     }
     if (this.chargeP > 0 && !this.charging) this.chargeP = 0;
     if (this.overchargeP > 0 && !this.overchargeCharging) this.overchargeP = 0;
+
+    // Mjölnir : maintenir pour viser comme en FPS et charger le lancer ; relâcher pour lancer.
+    if (this.throwAiming) {
+      if (!this.alive || this.unworthy || this.hammer.state !== 'held') { this.cancelThrowAim(); }
+      else {
+        this.throwCharge = Math.min(1, this.throwCharge + dt / 1.25);
+        this.faceAim();
+        this.fxAcc += dt;
+      }
+    }
+    this.updateAimTarget();
 
     // movement intent
     const mv = inp.getMove();
@@ -182,6 +197,7 @@ export class Player {
       else if (this.action.type === 'throw') maxSp *= 0.65;
     }
     if (this.charging || this.overchargeCharging) maxSp *= 0.4;
+    if (this.throwAiming) maxSp *= 0.55;
     if (this.hitStun > 0) maxSp = 0;
     if (this.dashT > 0) { /* dash overrides */ }
     else if (this.hitStun > 0) { const k = Math.exp(-4 * dt); this.vx *= k; this.vz *= k; }
@@ -191,9 +207,9 @@ export class Player {
       this.vz = damp(this.vz, iz * maxSp, lambda, dt);
     }
     // facing
-    if (this.dashT <= 0 && !this.action && this.hitStun <= 0 && hasInput && !this.charging && !this.overchargeCharging) {
+    if (this.dashT <= 0 && !this.action && this.hitStun <= 0 && hasInput && !this.charging && !this.overchargeCharging && !this.throwAiming) {
       this.yaw = dampAngle(this.yaw, Math.atan2(ix, iz), 12, dt);
-    } else if (this.charging || this.overchargeCharging) {
+    } else if (this.charging || this.overchargeCharging || this.throwAiming) {
       this.yaw = dampAngle(this.yaw, normAngle(this.camYaw + Math.PI), 8, dt);
     }
 
@@ -380,6 +396,16 @@ export class Player {
         r.legL.rotation.x = -0.3; r.legR.rotation.x = 0.35; r.kneeL.rotation.x = 0.3; r.kneeR.rotation.x = 0.25;
       }
     }
+    // visée Mjölnir : bras armé, corps tourné vers la cible
+    if (this.throwAiming && !a) {
+      const cp = this.throwCharge, sh = Math.sin(time * 36) * 0.03 * cp;
+      r.body.rotation.y = 0.34 + 0.18 * cp; r.body.rotation.x = 0.06 - 0.05 * cp;
+      r.armR.rotation.x = -1.65 - 0.55 * cp + sh; r.armR.rotation.z = 0.34; r.armR.rotation.y = 0.12;
+      r.elbowR.rotation.x = -0.75 - 0.25 * cp;
+      r.armL.rotation.x = -0.72; r.armL.rotation.z = -0.42; r.elbowL.rotation.x = -0.55;
+      r.legL.rotation.x = -0.26; r.legR.rotation.x = 0.3; r.kneeL.rotation.x = 0.32; r.kneeR.rotation.x = 0.28;
+      r.head.rotation.x = -0.04;
+    }
     // passive aura poses
     if (!a && !this.charging && !this.overchargeCharging && !this.parryT && !flying) {
       if (this.transformed || this.ultT > 0) {
@@ -403,6 +429,7 @@ export class Player {
     this.hammer.vel.set(0, 0, 0);
   }
   dropHammer() {
+    this.cancelThrowAim();
     if (this.hammer.state === 'held') this.detachHammer();
     else if (this.hammer.state === 'flying' || this.hammer.state === 'returning') {
       this.game.scene.add(this.hammerMesh); this.hammer.pos.copy(this.hammerMesh.position);
@@ -419,28 +446,53 @@ export class Player {
     h.pos.set(this.x + 2.2, this.y + 1.6, this.z + 1.8); this.hammerMesh.position.copy(h.pos);
     this.game.audio.thunder(0.5); this.game.fx.spark(h.pos, 16, { color: '#bfe9ff', speed: 6 });
   }
-  throwHammer() {
+  startThrowAim() {
+    const g = this.game, h = this.hammer;
+    if (this.unworthy) { g.audio.fail(); g.say('Mjölnir reste sourd à vos appels.'); return; }
+    if (h.state !== 'held') { this.recallHammer(); return; }
+    if (this.throwAiming) return;
+    if (this.action && this.action.type !== 'light') return;
+    if (this.action && !this.action.didHit) return;
+    if (this.parryT > 0) return;
+    this.cancelCharges();
+    this.throwAiming = true; this.throwCharge = 0;
+    this.faceAim();
+    g.audio.chargeStrike(0.12);
+  }
+  releaseThrowAim() {
+    if (!this.throwAiming) return;
+    const charge = this.throwCharge;
+    this.throwAiming = false; this.throwCharge = 0;
+    if (this.hammer.state === 'held') this.throwHammer(charge);
+  }
+  cancelThrowAim() {
+    this.throwAiming = false; this.throwCharge = 0;
+  }
+  throwHammer(power = 0) {
     const g = this.game, h = this.hammer;
     if (this.unworthy) { g.audio.fail(); g.say('Mjölnir reste sourd à vos appels.'); return; }
     if (h.state !== 'held') { this.recallHammer(); return; }
     if (this.action && this.action.type !== 'light') return;
     if (this.action && !this.action.didHit) return;
     this.faceAim();
+    const cp = clamp(power, 0, 1);
     const cf = this.camForward;
-    const aim = (this.aimTarget && !this.aimTarget.dead) ? this.aimTarget : g.findTargetInCone(this.x, this.z, cf.x, cf.z, 36, 0.78, true);
+    const range = 34 + 16 * cp;
+    const aim = (this.aimTarget && !this.aimTarget.dead) ? this.aimTarget : g.findTargetInCone(this.x, this.z, cf.x, cf.z, range, 0.8 + 0.08 * cp, true);
     const ox = this.x + cf.x * 0.8 + Math.cos(this.yaw) * 0.35, oy = this.y + 1.55, oz = this.z + cf.z * 0.8 - Math.sin(this.yaw) * 0.35;
     this.detachHammer();
-    h.state = 'flying'; h.target = aim; h.hitSet.clear(); h.bouncesLeft = 1 + this.skillRank('marteau', 'bounce'); h.groundBounce = 0; h.travel = 0; h.timer = 0; h.autoReturn = 0;
+    h.state = 'flying'; h.target = aim; h.hitSet.clear(); h.bouncesLeft = 1 + this.skillRank('marteau', 'bounce'); h.groundBounce = 0; h.travel = 0; h.timer = 0; h.autoReturn = 0; h.charge = cp;
     h.pos.set(ox, oy, oz); h.spin = 0;
-    const speed = 38;
+    const speed = 37 + 23 * cp;
     if (aim) { _v.set(aim.x - ox, (aim.y + (aim.isBoss ? 2.8 : 1.25)) - oy, aim.z - oz).normalize(); }
-    else { _v.set(cf.x, 0.05 + 0.16 * Math.max(0, this.camPitch - 0.3), cf.z).normalize(); }
+    else { _v.set(cf.x, 0.05 + (0.16 + 0.06 * cp) * Math.max(0, this.camPitch - 0.3), cf.z).normalize(); }
     h.vel.copy(_v).multiplyScalar(speed);
     this.hammerMesh.position.copy(h.pos);
     this.action = { type: 'throw', t: 0, dur: 0.42, hitT: 99, didHit: true, hitSet: new Set(), combo: 0 };
     this.charging = false; this.chargeP = 0;
-    g.audio.whoosh(); g.audio.chargeStrike(0.25);
+    g.audio.whoosh(); g.audio.chargeStrike(0.25 + 0.4 * cp);
     g.audio.zwhoosh && g.audio.zwhoosh();
+    if (cp > 0.35) { g.fx.ringDust({ x: this.x, y: this.y + 0.2, z: this.z }, 1.0 + 1.4 * cp, '#bfe9ff', Math.round(4 + 6 * cp)); g.addShake(0.08 + 0.16 * cp); }
   }
   recallHammer() {
     const g = this.game, h = this.hammer;
@@ -497,7 +549,8 @@ export class Player {
       }
       if (hit) {
         h.hitSet.add(hit);
-        const dmg = Math.round(30 * (1 + 0.12 * this.skillRank('marteau', 'bounce')) * (this.transformed ? this.transformPowerMul : 1) * this.overchargeHammerMul);
+        const chargeMul = 1 + 0.8 * clamp(h.charge || 0, 0, 1);
+        const dmg = Math.round(30 * chargeMul * (1 + 0.12 * this.skillRank('marteau', 'bounce')) * (this.transformed ? this.transformPowerMul : 1) * this.overchargeHammerMul);
         const nx = hit.x - prev.x || 1, nz = hit.z - prev.z || 1, nl = Math.hypot(nx, nz) || 1;
         hit.takeDamage(dmg, { heavy: true, breakGuard: true, knock: 8, stagger: 0.6, fromX: h.pos.x, fromZ: h.pos.z, dirX: nx / nl, dirZ: nz / nl, color: '#ffe0a0', lightning: this.transformed, cls: hit.isBoss ? 'crit' : '', label: '' });
         this.addAwakening(5);
@@ -522,7 +575,7 @@ export class Player {
       const gy = surfaceHeight(h.pos.x, h.pos.z) + 0.3;
       if (h.pos.y <= gy) {
         h.pos.y = gy;
-        if (h.groundBounce < 1 && h.travel < 38) {
+        if (h.groundBounce < 1 && h.travel < 38 + 24 * (h.charge || 0)) {
           h.groundBounce++; h.vel.y = Math.abs(h.vel.y) * 0.45 + 4.5; h.vel.x *= 0.6; h.vel.z *= 0.6;
           g.fx.dustBurst({ x: h.pos.x, y: gy - 0.25, z: h.pos.z }, 7, { radius: 0.9, speed: 3 });
           g.fx.shockwave({ x: h.pos.x, y: gy - 0.3, z: h.pos.z }, 2.4, '#8fe6ff', { life: 0.35 });
@@ -573,6 +626,7 @@ export class Player {
   startAction(type, dur, hitT, combo = 0) {
     this.action = { type, t: 0, dur, hitT, didHit: false, hitSet: new Set(), combo };
     this.charging = false; this.chargeP = 0; this.overchargeCharging = false; this.overchargeP = 0; this.game.audio.charging = false;
+    this.cancelThrowAim();
   }
   lightAttack() {
     if (this.unworthy && false) return;
@@ -815,6 +869,7 @@ export class Player {
   cancelCharges() {
     this.charging = false; this.chargeP = 0;
     this.overchargeCharging = false; this.overchargeP = 0;
+    this.cancelThrowAim();
     if (this.game && this.game.audio) this.game.audio.charging = false;
   }
   castOvercharge(charge = 1) {

@@ -97,7 +97,7 @@
       <button class="ability hold" data-action="overcharge" data-hold="1" data-cd="overcharge" title="Maintenir pour charger la Surcharge"><kbd>B</kbd><span class="ico">⚡</span><small>SURCHARGE</small><i class="cool" data-cool="overcharge"></i><i class="charge" id="overchargeFill"></i><span class="cdnum" data-cdnum="overcharge"></span></button>
       <button class="ability" data-action="slow" data-cd="slow"><kbd>T</kbd><span class="ico">◷</span><small>TEMPS</small><i class="cool" data-cool="slow"></i><span class="cdnum" data-cdnum="slow"></span></button>
       <button class="ability" data-action="teleport" data-cd="teleport"><kbd>Q</kbd><span class="ico">⌖</span><small>ÉCLAIR</small><i class="cool" data-cool="teleport"></i><span class="cdnum" data-cdnum="teleport"></span></button>
-      <button class="ability" data-action="throw" data-cd="throw" title="Viser à la caméra puis lancer Mjölnir — appuyer à nouveau pour le rappeler"><kbd>C</kbd><span class="ico">↗</span><small>LANCER</small><i class="cool" data-cool="throw"></i><span class="cdnum" data-cdnum="throw"></span></button>
+      <button class="ability hold" data-action="throw" data-cd="throw" title="Maintenir C pour viser et charger Mjölnir, relâcher pour lancer — appuyer à nouveau pour le rappeler"><kbd>C</kbd><span class="ico">↗</span><small>LANCER</small><i class="charge" id="throwFill"></i><i class="cool" data-cool="throw"></i><span class="cdnum" data-cdnum="throw"></span></button>
       <button class="ability" data-action="recall"><kbd>R</kbd><span class="ico">↩</span><small>RAPPEL</small></button>
       <button class="ability hold" data-action="transform" data-hold="1" title="Maintenir pour charger l’Éveil — plus l’appui est long, plus il est puissant"><kbd>X</kbd><span class="ico">♜</span><small>ÉVEIL</small><i class="charge" id="chargeFill"></i></button>
       <button class="ability hold" data-action="parry" data-hold="1"><kbd>Z</kbd><span class="ico">⛨</span><small>PARER</small></button>
@@ -122,13 +122,14 @@
         <button data-action="bolt" aria-label="Foudre">ϟ<span>FOUDRE</span></button>
       </div>
       <div class="touch-actions">
-        <button class="tbtn atk" data-action="attack">⚒</button>
+        <button class="tbtn atk" data-action="attack" aria-label="Frapper">⚒</button>
         <button class="tbtn heavy" data-action="heavy">LOURD</button>
         <button class="tbtn parry" data-action="parry" data-hold="1">PARER</button>
         <button class="tbtn ev" data-action="interact">E · PARLER</button>
-        <button class="tbtn thr" data-action="throw" data-cd="throw" title="Lancer Mjölnir — appuyer à nouveau pour le rappeler">LANCER</button>
+        <button class="tbtn thr" data-action="throw" data-hold="1" data-cd="throw" title="Maintenir pour viser et charger Mjölnir, relâcher pour lancer — appuyer à nouveau pour le rappeler"><span class="tlabel">LANCER</span><i class="tcharge" data-touch-charge="throw"></i></button>
         <button class="tbtn jump" data-action="jump">VOL</button>
         <button class="tbtn dash" data-action="dash">RUÉE</button>
+        <button class="tbtn powers" id="btnPowers" aria-label="Ouvrir les pouvoirs" aria-expanded="false">✦<small>POUVOIRS</small></button>
       </div>
     </div>
   </div>
@@ -212,7 +213,7 @@
         <output id="camSensVal" for="camSens">1.00×</output>
       </div>
       <p class="setting-hint">Ajustez la vitesse de rotation de la caméra à la souris ou au doigt. Le réglage est conservé sur cet appareil.</p>
-      <p style="font-size:10.5px;color:#7d8a8c;margin:18px 0 0;line-height:1.6">Astuce : les coups lourds (clic droit / L) brisent la garde des pillards. Parez au bon moment avec Z pour renvoyer les flèches et étourdir vos adversaires. Maintenez B ou le bouton Surcharge pour charger la foudre, puis relâchez pour libérer la tempête.</p>
+      <p style="font-size:10.5px;color:#7d8a8c;margin:18px 0 0;line-height:1.6">Astuce : les coups lourds (clic droit / L) brisent la garde des pillards. Parez au bon moment avec Z pour renvoyer les flèches et étourdir vos adversaires. Maintenez B ou le bouton Surcharge pour charger la foudre, puis relâchez pour libérer la tempête. Maintenez C (ou LANCER sur mobile) pour viser et charger Mjölnir : plus vous maintenez, plus le lancer est puissant et rapide.</p>
     </div>
   </div>
 
@@ -229,7 +230,7 @@
       </div>
       <div class="start-grid">
         <div class="scard"><b>⌘ &nbsp;Explorer</b><span><kbd>WASD</kbd> se déplacer · <kbd>Maj</kbd> sprinter · <kbd>Espace</kbd> sauter puis voler · souris pour la caméra</span></div>
-        <div class="scard"><b>⚒ &nbsp;Combattre</b><span><kbd>Clic</kbd> enchaîner les coups · <kbd>Clic droit</kbd> frappe lourde · viser à la caméra puis <kbd>C</kbd> lancer Mjölnir · <kbd>C</kbd> à nouveau pour le rappeler · <kbd>Z</kbd> parer</span></div>
+        <div class="scard"><b>⚒ &nbsp;Combattre</b><span><kbd>Clic</kbd> enchaîner les coups · <kbd>Clic droit</kbd> frappe lourde · maintenir <kbd>C</kbd> pour viser et charger Mjölnir, relâcher pour lancer · <kbd>C</kbd> à nouveau ou <kbd>R</kbd> pour le rappeler · <kbd>Z</kbd> parer</span></div>
         <div class="scard"><b>ϟ &nbsp;Déchaîner l’orage</b><span><kbd>F</kbd> foudre · <kbd>H</kbd> ciel · <kbd>G</kbd> fracas · <kbd>B</kbd> maintenir pour la Surcharge · <kbd>X</kbd> maintenir pour l’Éveil (plus longtemps = plus puissant)</span></div>
       </div>
       <div class="fine">MONDE OUVERT 3D · COMMANDES CLAVIER, SOURIS &amp; TACTILES · SAUVEGARDE LOCALE AUTOMATIQUE</div>

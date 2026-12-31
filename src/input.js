@@ -1,9 +1,9 @@
 // Unified keyboard / mouse / touch input.
 const KEY_ACTIONS = {
-  KeyJ: 'attack', KeyL: 'heavy', KeyG: 'slam', KeyC: 'throw', KeyR: 'recall', KeyV: 'dash', KeyQ: 'teleport',
+  KeyJ: 'attack', KeyL: 'heavy', KeyG: 'slam', KeyR: 'recall', KeyV: 'dash', KeyQ: 'teleport',
   KeyF: 'bolt', KeyH: 'skystrike', KeyU: 'ultimate', KeyE: 'interact',
 };
-const HOLD_KEYS = { KeyX: 'transform', KeyZ: 'parry', KeyB: 'overcharge' };
+const HOLD_KEYS = { KeyX: 'transform', KeyZ: 'parry', KeyB: 'overcharge', KeyC: 'throw' };
 const TAP_KEYS = { Space: 'jump', KeyT: 'slow', KeyM: 'map', Escape: 'pause', KeyP: 'skills', Tab: 'skills' };
 
 export class Input {
@@ -14,7 +14,7 @@ export class Input {
     this.sens = 1;
     this.touchMode = matchMedia('(pointer: coarse)').matches || innerWidth <= 820;
     document.body.classList.toggle('touch', this.touchMode);
-    this.bindKeyboard(); this.bindMouse(); this.bindJoystick(); this.bindTouchButtons(touchRoot); this.bindLookZone();
+    this.bindKeyboard(); this.bindMouse(); this.bindJoystick(); this.bindTouchButtons(touchRoot); this.bindLookZone(); this.bindPowersDrawer();
   }
   fire(name, phase = 'down') {
     if (name === 'interact' && phase === 'down') this.onAction('interactTap');
@@ -108,14 +108,32 @@ export class Input {
         pid = e.pointerId; try { btn.setPointerCapture(pid); } catch {}
         btn.classList.add('pressed');
         this.onAction(act, 'down');
+        if (btn.closest('#touchAbilities') && !hold) this.closePowersDrawer();
       });
       const up = e => {
         if (pid === null) return;
         pid = null; btn.classList.remove('pressed');
         if (hold) this.onAction(act, 'up');
+        if (btn.closest('#touchAbilities') && hold) this.closePowersDrawer();
       };
       btn.addEventListener('pointerup', up); btn.addEventListener('pointercancel', up); btn.addEventListener('lostpointercapture', up);
     });
+  }
+  bindPowersDrawer() {
+    const btn = document.getElementById('btnPowers');
+    if (!btn) return;
+    btn.addEventListener('pointerdown', e => {
+      e.preventDefault(); e.stopPropagation();
+      const open = !document.body.classList.contains('powers-open');
+      document.body.classList.toggle('powers-open', open);
+      btn.classList.toggle('active', open);
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    });
+  }
+  closePowersDrawer() {
+    document.body.classList.remove('powers-open');
+    const btn = document.getElementById('btnPowers');
+    if (btn) { btn.classList.remove('active'); btn.setAttribute('aria-expanded', 'false'); }
   }
   // combined movement axes: x = right, y = forward (W = +1)
   getMove() {
