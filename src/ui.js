@@ -25,7 +25,7 @@ export class UI {
       'btnStart', 'btnContinue', 'btnRevive', 'btnKeepPlaying', 'btnResume', 'btnPauseSkills', 'btnPauseMap', 'btnSave', 'btnMute2',
       'btnRestart', 'btnSkills', 'btnMap', 'btnSound', 'btnPause', 'ultBtn', 'ultBtn2', 'ptsDot', 'dialogue', 'dPortrait', 'dSpeaker',
       'dText', 'dStep', 'panelSkills', 'panelMap', 'panelPause', 'skillCols', 'skillPts', 'chargeFill', 'bigmap', 'recLevel', 'recHonor',
-      'recCrystals', 'recCamps', 'recTime', 'overchargeFill', 'camSens', 'camSensVal', 'aimMarker', 'aimLabel',
+      'recCrystals', 'recCamps', 'recTime', 'overchargeFill', 'throwFill', 'camSens', 'camSensVal', 'aimMarker', 'aimLabel',
     ]) this.el[id] = document.getElementById(id);
     this.mmCtx = this.el.minimap.getContext('2d');
     this.bigCtx = this.el.bigmap.getContext('2d');
@@ -115,6 +115,7 @@ export class UI {
   }
   setPrompt(text) {
     const p = this.el.prompt;
+    document.body.classList.toggle('can-interact', !!text);
     if (!text) { p.classList.remove('on'); return; }
     if (this.cache.prompt !== text) { this.el.promptText.textContent = text; this.cache.prompt = text; }
     p.classList.add('on');
@@ -275,7 +276,7 @@ export class UI {
       this.cache.pts = g.skillPoints; e.ptsBox.classList.toggle('zero', g.skillPoints <= 0);
       e.ptsBox.innerHTML = `✦ <b>${g.skillPoints}</b> pt`; e.ptsDot.classList.toggle('hidden', g.skillPoints <= 0);
     }
-    const state = p.overchargeCharging ? `Surcharge ${Math.round(p.overchargeP * 100)}%` : p.charging ? `Éveil ${Math.round(p.chargeP * 100)}%` : p.transformed ? `Éveil ${Math.round(p.transformPow * 100)}% · ${Math.ceil(p.transformT)}s` : p.overchargeT > 0 ? `Surcharge ${Math.ceil(p.overchargeT)}s` : p.slowT > 0 ? 'Temps ralenti' : p.flying ? 'Vol' : p.unworthy ? 'Indigne' : '';
+    const state = p.overchargeCharging ? `Surcharge ${Math.round(p.overchargeP * 100)}%` : p.charging ? `Éveil ${Math.round(p.chargeP * 100)}%` : p.throwAiming ? `Mjölnir ${Math.round(p.throwCharge * 100)}%` : p.transformed ? `Éveil ${Math.round(p.transformPow * 100)}% · ${Math.ceil(p.transformT)}s` : p.overchargeT > 0 ? `Surcharge ${Math.ceil(p.overchargeT)}s` : p.slowT > 0 ? 'Temps ralenti' : p.flying ? 'Vol' : p.unworthy ? 'Indigne' : '';
     if (this.cache.state !== state) { this.cache.state = state; e.stateBox.textContent = state; }
     const bossOn = !!(g.bossFightActive && g.boss && !g.boss.dead);
     e.combatInd.classList.toggle('on', g.inCombat > 0 && !bossOn);
@@ -301,9 +302,22 @@ export class UI {
         ab.classList.toggle('recall-mode', thThrow);
       }
       for (const tb of $$('.touch-ui [data-action="throw"]')) {
-        tb.textContent = thThrow ? 'RAPPEL' : 'LANCER';
+        const lbl = tb.querySelector('.tlabel');
+        if (lbl) lbl.textContent = thThrow ? 'RAPPEL' : 'LANCER';
         tb.classList.toggle('recall-mode', thThrow);
       }
+    }
+    const throwPct = p.throwAiming ? Math.round(p.throwCharge * 100) : 0;
+    if (this.el.throwFill) this.el.throwFill.style.height = (p.throwAiming ? p.throwCharge * 100 : 0).toFixed(0) + '%';
+    for (const e of $$('[data-touch-charge="throw"]')) e.style.height = (!thThrow && p.throwAiming ? p.throwCharge * 100 : 0).toFixed(0) + '%';
+    for (const b of $$('[data-action="throw"]')) {
+      b.classList.toggle('aiming', !thThrow && !!p.throwAiming);
+      if (b.classList.contains('tbtn') && !b.dataset.baseTitle) b.dataset.baseTitle = b.title || '';
+    }
+    if (this.cache.throwCharging !== throwPct) {
+      this.cache.throwCharging = throwPct;
+      const tb = document.querySelector('.touch-ui [data-action="throw"]');
+      if (tb) tb.setAttribute('aria-label', thThrow ? 'Rappeler Mjölnir' : p.throwAiming ? `Viser Mjölnir, charge ${throwPct}%` : 'Maintenir pour viser et charger Mjölnir');
     }
     // charge / transform / overcharge
     if (this.el.chargeFill) this.el.chargeFill.style.height = (p.charging ? p.chargeP * 100 : 0).toFixed(0) + '%';
@@ -393,7 +407,7 @@ export class UI {
   updateAim() {
     const g = this.game, p = g.player, e = this.el;
     if (!e.aimMarker) return;
-    const canAim = g.started && !g.over && !g.panel && !g.deathShown && !this.dialogueOpen && p.alive && !p.unworthy && p.hammer.state === 'held';
+    const canAim = g.started && !g.over && !g.panel && !g.deathShown && !this.dialogueOpen && p.alive && !p.unworthy && p.hammer.state === 'held' && p.throwAiming;
     if (!canAim) { e.aimMarker.style.opacity = '0'; return; }
     const cam = g.camera; cam.updateMatrixWorld();
     let wx, wy, wz, locked = false;
@@ -412,8 +426,10 @@ export class UI {
     if (sx < -48 || sx > innerWidth + 48 || sy < -48 || sy > innerHeight + 48) { e.aimMarker.style.opacity = '0'; return; }
     e.aimMarker.style.opacity = '1';
     e.aimMarker.classList.toggle('free', !locked);
+    e.aimMarker.style.setProperty('--charge', p.throwCharge.toFixed(2));
     e.aimMarker.style.transform = `translate(${sx.toFixed(1)}px, ${sy.toFixed(1)}px) translate(-50%,-50%)`;
-    const label = locked ? 'MJÖLNIR · CIBLE' : 'VISÉE · LANCER';
+    const pct = Math.round(p.throwCharge * 100);
+    const label = (locked ? 'MJÖLNIR · CIBLE' : 'VISÉE · LANCER') + ` · ${pct}%`;
     if (this.cache.aimLabel !== label) { this.cache.aimLabel = label; if (e.aimLabel) e.aimLabel.textContent = label; }
   }
 

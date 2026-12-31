@@ -610,3 +610,121 @@ body.touch .recap b{font-size:15px}
   body.touch .scard span{font-size:11px;line-height:1.45}
   body.touch .fine{margin-top:10px}
 }
+
+/* ============================ MOBILE DÉGAGÉ ============================ */
+/* HUD minimaliste : l'essentiel en haut à gauche, le centre reste au jeu. */
+body.touch .brandname{display:none}
+body.touch .brand{gap:0;min-width:0}
+body.touch .brandicon{width:32px;height:32px;font-size:15px;flex:0 0 auto}
+body.touch .top{left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top));align-items:center;gap:6px}
+body.touch .topright{gap:5px;min-width:0}
+body.touch .env{height:30px;padding:0 8px;font-size:10px;gap:5px;border-radius:9px;background:rgba(10,17,20,.62);border-color:rgba(255,255,255,.08)}
+body.touch .env b{font-size:12px;margin-left:1px}
+body.touch .env .wicon{font-size:14px}
+body.touch .env span.wtxt{display:none}
+body.touch .iconbtn{width:32px;height:32px;font-size:14px;border-radius:9px;background:rgba(10,17,20,.62);border-color:rgba(255,255,255,.08)}
+
+/* Quête : simple bandeau d'objectif, une ligne. */
+body.touch .quest{top:calc(46px + env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));width:min(176px,44vw);padding:6px 8px;border-radius:9px;background:rgba(8,14,16,.68);border-color:rgba(255,255,255,.08);box-shadow:none;backdrop-filter:blur(8px)}
+body.touch .quest::before{display:none}
+body.touch .q-top,body.touch .q-title,body.touch .q-desc,body.touch .q-prog,body.touch .q-hint{display:none}
+body.touch .q-obj{padding:0;border:0;background:none;font-size:10px;line-height:1.3;gap:5px}
+body.touch .q-obj i{width:5px;height:5px}
+body.touch .q-obj span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.touch .q-obj b{font-size:9px;margin-left:2px}
+
+/* Mini-carte masquée sur mobile (accessible via Pause > Carte). */
+body.touch .minimap{display:none}
+body.touch .compass-wrap{top:calc(46px + env(safe-area-inset-top));width:min(240px,50vw)}
+body.touch .compass{display:none}
+body.touch .bossbar{width:min(360px,76vw);padding:8px 11px 10px}
+body.touch.boss-fight .quest,body.touch.boss-fight .minimap,body.touch.boss-fight .obj-marker{display:none}
+body.touch.boss-fight .vitals{top:calc(112px + env(safe-area-inset-top))}
+
+/* Vitalités : deux barres + Éveil, collées sous la quête. */
+body.touch .vitals{left:max(10px,env(safe-area-inset-left));top:calc(86px + env(safe-area-inset-top));bottom:auto;width:min(158px,42vw);padding:7px 9px 8px;border-radius:10px;background:rgba(8,14,16,.68);border-color:rgba(255,255,255,.08);box-shadow:none;backdrop-filter:blur(8px)}
+body.touch .vitals .v-head,
+body.touch .vitals .ho-row,
+body.touch .vitals .ho-row + .track,
+body.touch .vitals .xp-row,
+body.touch .vitals .track.thin,
+body.touch .vitals .ultbtn,
+body.touch .vitals .v-foot{display:none}
+body.touch .bar-row{margin:3px 0 2px;font-size:7.5px;letter-spacing:.8px}
+body.touch .bar-row b{font-size:9px}
+body.touch .track{height:5px}
+body.touch .awaken{margin-top:5px;padding-top:5px;gap:5px;border-top-color:rgba(255,255,255,.06)}
+body.touch .aw-text{font-size:7.5px;letter-spacing:.8px}
+body.touch .aw-text b{font-size:9px}
+body.touch .aw-track{height:4px}
+
+/* Joystick ancré en bas à gauche, zone de regard élargie. */
+body.touch .joy{left:max(14px,env(safe-area-inset-left));bottom:calc(14px + env(safe-area-inset-bottom));width:108px;height:108px}
+body.touch .joy-knob{width:42px;height:42px;margin:-21px 0 0 -21px}
+body.touch .look-zone{top:calc(62px + env(safe-area-inset-top));right:0;width:64%;height:calc(100% - 190px)}
+
+/* Cluster d'actions principales, sans le bouton d'interaction permanent. */
+body.touch .touch-actions{right:max(10px,env(safe-area-inset-right));bottom:calc(12px + env(safe-area-inset-bottom));width:190px;height:200px;transform:none;transform-origin:bottom right}
+body.touch .tbtn.atk{right:0;bottom:0;width:76px;height:76px;font-size:29px}
+body.touch .tbtn.thr{right:8px;bottom:84px;width:60px;height:60px;display:flex;flex-direction:column;gap:1px;overflow:hidden;font-size:10px}
+body.touch .tbtn.thr::before{content:'↗';font-size:17px;line-height:1;font-weight:700}
+body.touch .tbtn.thr.recall-mode::before{content:'↩'}
+body.touch .tbtn .tlabel{line-height:1}
+body.touch .tbtn .tcharge{position:absolute;left:0;right:0;bottom:0;height:0%;background:linear-gradient(0deg,rgba(143,230,255,.5),rgba(200,243,255,.18));pointer-events:none;transition:height .05s linear}
+body.touch .tbtn.thr.aiming,body.touch .tbtn.thr.active{border-color:rgba(200,243,255,.9);box-shadow:0 0 18px rgba(143,230,255,.4),0 6px 18px rgba(0,0,0,.45)}
+body.touch .tbtn.heavy{right:2px;bottom:148px;width:48px;height:48px;font-size:9.5px}
+body.touch .tbtn.parry{right:82px;bottom:132px;width:48px;height:48px;font-size:10px}
+body.touch .tbtn.jump{right:70px;bottom:72px;width:46px;height:46px;font-size:10px}
+body.touch .tbtn.dash{right:130px;bottom:64px;width:44px;height:44px;font-size:9.5px}
+body.touch .tbtn.ev{display:none;right:78px;bottom:8px;width:52px;height:52px;font-size:10px}
+body.touch.can-interact .tbtn.ev{display:grid}
+body.touch .tbtn.powers{right:130px;bottom:14px;width:50px;height:50px;display:flex;flex-direction:column;gap:1px;font-size:16px;color:var(--gold-2);border-color:rgba(230,192,123,.4);background:linear-gradient(180deg,rgba(42,36,24,.88),rgba(18,15,11,.92))}
+body.touch .tbtn.powers small{font-size:5.5px;font-weight:800;letter-spacing:.3px;color:#d8c198;line-height:1}
+body.touch .tbtn.powers.active{background:rgba(230,192,123,.32);border-color:var(--gold-2);box-shadow:0 0 16px rgba(230,192,123,.35)}
+
+/* Pouvoirs : tiroir replié par défaut pour libérer l'écran. */
+body.touch .touch-abilities{display:none;position:absolute;right:max(10px,env(safe-area-inset-right));bottom:calc(224px + env(safe-area-inset-bottom));top:auto;grid-template-columns:repeat(2,52px);gap:6px;justify-content:end;padding:8px;border-radius:14px;background:rgba(8,14,16,.9);border:1px solid rgba(255,255,255,.1);backdrop-filter:blur(12px);box-shadow:0 12px 32px rgba(0,0,0,.5);pointer-events:auto;z-index:15}
+body.touch.powers-open .touch-abilities{display:grid}
+body.touch .touch-abilities button{width:52px;height:52px;font-size:19px;border-radius:13px}
+body.touch .touch-abilities button span{font-size:7px;letter-spacing:.2px}
+
+/* Textes flottants recalés sur la nouvelle disposition. */
+body.touch .prompt{bottom:calc(218px + env(safe-area-inset-bottom));font-size:12.5px;padding:8px 13px 8px 9px}
+body.touch .subtitle{bottom:calc(222px + env(safe-area-inset-bottom));font-size:12.5px;line-height:1.45;padding:8px 13px;max-width:88vw}
+body.touch .dialogue{bottom:calc(214px + env(safe-area-inset-bottom));padding:12px 13px;gap:10px;width:94vw;border-radius:14px}
+body.touch .d-portrait{width:42px;height:42px;font-size:18px}
+body.touch .d-body p{font-size:13.5px;line-height:1.5;min-height:38px}
+body.touch .toast{top:calc(184px + env(safe-area-inset-top));font-size:11px;padding:7px 13px;max-width:84vw}
+
+/* Réticule de visée : anneau qui s'intensifie avec la charge. */
+.aim-marker .ring{box-shadow:0 0 calc(14px + var(--charge,0) * 22px) rgba(143,230,255,.35),inset 0 0 calc(6px + var(--charge,0) * 18px) rgba(143,230,255,.18)}
+body.touch .aim-marker .ring{width:44px;height:44px}
+
+@media (max-width:380px){
+  body.touch .touch-actions{right:max(6px,env(safe-area-inset-right));transform:scale(.9);transform-origin:bottom right}
+  body.touch .vitals{width:min(148px,44vw)}
+  body.touch .quest{width:min(164px,45vw)}
+  body.touch .touch-abilities{grid-template-columns:repeat(2,48px);gap:5px;padding:7px}
+  body.touch .touch-abilities button{width:48px;height:48px;font-size:17px}
+}
+@media (max-height:560px) and (pointer:coarse){
+  body.touch .minimap{display:none}
+  body.touch .quest{top:calc(42px + env(safe-area-inset-top));width:min(190px,30vw);padding:5px 7px}
+  body.touch .vitals{left:max(10px,env(safe-area-inset-left));top:calc(74px + env(safe-area-inset-top));width:min(170px,30vw);padding:6px 8px}
+  body.touch.boss-fight .vitals{top:calc(96px + env(safe-area-inset-top))}
+  body.touch .compass-wrap{top:calc(42px + env(safe-area-inset-top));left:50%;right:auto;transform:translateX(-50%);width:min(300px,40vw)}
+  body.touch .bossbar{width:100%}
+  body.touch .joy{left:max(12px,env(safe-area-inset-left));bottom:calc(10px + env(safe-area-inset-bottom));width:98px;height:98px}
+  body.touch .joy-knob{width:38px;height:38px;margin:-19px 0 0 -19px}
+  body.touch .look-zone{top:calc(44px + env(safe-area-inset-top));left:auto;right:0;width:52%;height:calc(100% - 86px)}
+  body.touch .touch-actions{right:max(6px,env(safe-area-inset-right));bottom:calc(6px + env(safe-area-inset-bottom));transform:scale(.84);transform-origin:bottom right}
+  body.touch .touch-abilities{top:calc(44px + env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));bottom:auto;grid-template-columns:repeat(4,44px);gap:5px;padding:6px}
+  body.touch .touch-abilities button{width:44px;height:44px;font-size:17px;border-radius:11px}
+  body.touch .touch-abilities button span{font-size:6.5px;letter-spacing:0}
+  body.touch .prompt{bottom:calc(18px + env(safe-area-inset-bottom));font-size:11.5px;padding:6px 10px}
+  body.touch .subtitle{bottom:calc(18px + env(safe-area-inset-bottom));max-width:min(360px,44vw);font-size:11.5px;padding:6px 10px}
+  body.touch .dialogue{bottom:calc(16px + env(safe-area-inset-bottom));width:min(390px,45vw);padding:9px 11px;gap:8px}
+  body.touch .d-portrait{width:32px;height:32px;font-size:15px}
+  body.touch .d-body p{font-size:12px;min-height:30px;line-height:1.4}
+  body.touch .toast{top:calc(88px + env(safe-area-inset-top));font-size:10.5px;padding:6px 11px;max-width:40vw}
+}

@@ -18,7 +18,7 @@ python3 -m http.server 8080
 | Se déplacer / viser | `WASD` / souris | Joystick / glisser sur l’écran |
 | Frapper | Clic gauche ou `J` | Bouton marteau |
 | Coup lourd / Fracas | Clic droit ou `L` / `G` | `LOURD` / `◎` |
-| Viser puis lancer / Rappeler Mjölnir | Viser à la souris puis `C`, puis `C` à nouveau (ou `R`) pour rappeler | Viser en glissant, puis `LANCER` (devient `RAPPEL` une fois le marteau lancé) |
+| Viser / charger et lancer Mjölnir | Maintenir `C` pour viser et charger (relâcher pour lancer), puis `C` à nouveau ou `R` pour rappeler | Maintenir `LANCER` pour viser et charger (relâcher pour lancer) ; le bouton devient `RAPPEL` une fois le marteau parti |
 | Foudre / Foudre céleste | `F` / `H` | `ϟ` / `⌁` |
 | Surcharge (maintenir pour charger, relâcher pour libérer) / Tempête | Maintenir `B` / `U` | Maintenir `⚡` / `✺` |
 | Ruée / Téléportation / Ralenti | `V` / `Q` / `T` | `RUÉE` / `⌖` / `◷` |
@@ -33,7 +33,7 @@ La **sensibilité de la caméra** se règle dans le menu Pause (curseur de 0,40�
 ## Astuces de combat
 
 - **Surcharge** : maintenez `B` (ou le bouton `⚡` sur mobile) pour charger la foudre, puis relâchez. Une charge complète déclenche automatiquement la Surcharge, plus longue et plus puissante ; un appui trop bref est ignoré.
-- **Mjölnir** : visez d’abord avec la caméra (ou le doigt) — un réticule verrouille la cible avant le lancer. `C` lance le marteau ; il reste ensuite en vol ou planté au sol et ne revient **que** si vous appuyez à nouveau sur `C` / `RAPPEL` (ou `R` au clavier). Le bouton affiche `RAPPEL` tant que Mjölnir est sorti.
+- **Mjölnir** : maintenez `C` (ou `LANCER` sur mobile) pour passer en visée façon FPS : la caméra zoome, un réticule verrouille la cible et la charge monte. Plus vous restez appuyé, plus le lancer est rapide, puissant et lointain (jusqu’à 100 %). Relâchez pour lancer ; Mjölnir reste ensuite en vol ou planté au sol et ne revient **que** si vous appuyez à nouveau sur `C` / `RAPPEL` (ou `R` au clavier). Le bouton affiche `RAPPEL` tant que Mjölnir est sorti. Sur mobile, les pouvoirs sont rangés dans le tiroir `✦ POUVOIRS` pour garder l’écran dégagé.
 - **Éveil** : maintenez `X` (ou `♜` sur mobile) puis relâchez. Plus l’appui est long, plus l’Éveil est puissant : puissance des dégâts, rayon d’explosion et durée augmentent avec la charge (de 35 % à 100 %). Un appui trop bref est ignoré.
 
 ## Contenu
