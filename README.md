@@ -1,18 +1,17 @@
 # PlayGround
 
 <!-- omgithub:readme:start -->
-## 🚀 Build, play, and remix with OMGithub
+<a name="game-1"></a>
 
-**Created using [OMGithub.com](https://go.ondev.store/).**
+### RIFTBOUND · Latest
 
-[![OMGithub](https://img.shields.io/badge/OMGithub-Open%20project-orange?style=for-the-badge)](https://go.ondev.store/Yukoni13/PlayGround)
-[![GitHub](https://img.shields.io/badge/GitHub-Source-181717?logo=github&style=for-the-badge)](https://github.com/Yukoni13/PlayGround)
+[![Play RIFTBOUND](https://omgithub.com/api/final-screenshots/143e597cda3fce1044d4f6ec473b1a0b137808173a29e7884ea74afb187cb66b)](https://f.ondev.store/Yukoni13/PlayGround/blob/ab95d472804c4cfc798d2ead1a42fcc82bf8d740/)
 
-- 🎮 [Open the project](https://go.ondev.store/Yukoni13/PlayGround).
-- ✨ [Remix this project](https://go.ondev.store/Yukoni13/PlayGround?remix=1).
-- 💻 [Explore the source](https://github.com/Yukoni13/PlayGround).
-- 🛠️ [Check build runs](https://github.com/Yukoni13/PlayGround/actions).
-- 🐛 [Report an issue](https://github.com/Yukoni13/PlayGround/issues).
-- 👤 [Explore the creator's projects](https://go.ondev.store/Yukoni13).
-- 🌍 [Create with OMGithub](https://go.ondev.store/).
+Physique &amp; chaos
+
+**[▶ Play](https://f.ondev.store/Yukoni13/PlayGround/blob/ab95d472804c4cfc798d2ead1a42fcc82bf8d740/)** &nbsp;·&nbsp; [Source](https://github.com/Yukoni13/PlayGround/tree/b482d9041afb8a903f98dd2f3061dd6b4c65dec7)
+
+---
+
+> PlayGround by [Yukoni13](https://github.com/Yukoni13) · Built with [OmGithub](https://omgithub.com)
 <!-- omgithub:readme:end -->
