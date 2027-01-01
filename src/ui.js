@@ -1,6 +1,6 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { clamp, fmtTime, bearingOf, angleDiff, TAU } from './utils.js';
-import { VILLAGE, BOSS_ARENA, CAMPS, CRYSTALS, RUINS, SKILLS, MAX_RANK, WORLD_RADIUS } from './config.js';
+import { VILLAGE, ASGARD, BOSS_ARENA, CAMPS, CRYSTALS, RUINS, TELEPORT_DESTINATIONS, SKILLS, MAX_RANK, WORLD_RADIUS } from './config.js';
 import { surfaceHeight } from './world.js';
 
 const $ = sel => document.querySelector(sel);
@@ -23,8 +23,8 @@ export class UI {
       'awakenRow', 'awText', 'awFill', 'foodCount', 'stateBox', 'ptsBox', 'combatInd', 'banner', 'bannerTitle', 'bannerSub',
       'subtitle', 'toast', 'dmgLayer', 'objMarker', 'objDist', 'prompt', 'promptText', 'startScreen', 'deathScreen', 'victoryScreen',
       'btnStart', 'btnContinue', 'btnRevive', 'btnKeepPlaying', 'btnResume', 'btnPauseSkills', 'btnPauseMap', 'btnSave', 'btnMute2',
-      'btnRestart', 'btnSkills', 'btnMap', 'btnSound', 'btnPause', 'ultBtn', 'ultBtn2', 'ptsDot', 'dialogue', 'dPortrait', 'dSpeaker',
-      'dText', 'dStep', 'panelSkills', 'panelMap', 'panelPause', 'skillCols', 'skillPts', 'chargeFill', 'bigmap', 'recLevel', 'recHonor',
+      'btnRestart', 'btnSkills', 'btnMap', 'btnTeleport', 'btnPauseTeleport', 'btnMapTeleport', 'btnSound', 'btnPause', 'ultBtn', 'ultBtn2', 'ptsDot', 'dialogue', 'dPortrait', 'dSpeaker',
+      'dText', 'dStep', 'panelSkills', 'panelMap', 'panelTeleport', 'panelPause', 'skillCols', 'skillPts', 'teleportList', 'teleportEnergy', 'chargeFill', 'bigmap', 'recLevel', 'recHonor',
       'recCrystals', 'recCamps', 'recTime', 'overchargeFill', 'throwFill', 'camSens', 'camSensVal', 'aimMarker', 'aimLabel',
     ]) this.el[id] = document.getElementById(id);
     this.mmCtx = this.el.minimap.getContext('2d');
@@ -53,12 +53,21 @@ export class UI {
     click('btnRestart', () => g.restart());
     click('btnSkills', () => g.openPanel('skills'));
     click('btnMap', () => g.openPanel('map'));
+    click('btnTeleport', () => g.openPanel('teleport'));
+    click('btnPauseTeleport', () => g.openPanel('teleport'));
+    click('btnMapTeleport', () => g.openPanel('teleport'));
     click('btnSound', () => g.toggleMute());
     click('btnPause', () => g.togglePause());
     $$('[data-close]').forEach(b => b.addEventListener('click', e => { e.preventDefault(); e.stopPropagation(); g.audio.ui(); g.closePanels(); }));
-    for (const id of ['panelSkills', 'panelMap', 'panelPause']) {
+    for (const id of ['panelSkills', 'panelMap', 'panelTeleport', 'panelPause']) {
       const ov = this.el[id];
       ov.addEventListener('pointerdown', e => { if (e.target === ov) g.closePanels(); });
+    }
+    if (this.el.teleportList) {
+      this.el.teleportList.addEventListener('click', e => {
+        const b = e.target.closest('[data-teleport-id]'); if (!b || b.disabled) return;
+        g.audio.ui(); g.teleportToDestination(b.dataset.teleportId);
+      });
     }
     if (this.el.camSens) {
       const sync = () => {
@@ -188,12 +197,51 @@ export class UI {
   openPanelEl(id) {
     this.el.panelSkills.classList.toggle('open', id === 'skills');
     this.el.panelMap.classList.toggle('open', id === 'map');
+    this.el.panelTeleport.classList.toggle('open', id === 'teleport');
     this.el.panelPause.classList.toggle('open', id === 'pause');
     if (id === 'skills') this.renderSkills();
     if (id === 'map') this.drawBigMap();
+    if (id === 'teleport') this.renderTeleport();
     if (id === 'pause') this.syncSettings();
   }
   closePanels() { this.openPanelEl(null); }
+
+  renderTeleport() {
+    const g = this.game, p = g.player, list = this.el.teleportList;
+    if (!list || !p) return;
+    if (this.el.teleportEnergy) this.el.teleportEnergy.textContent = `${Math.ceil(p.energy)} / ${p.maxEnergy}`;
+    const sections = [
+      { title: 'Lieux majeurs', kinds: ['village', 'asgard', 'boss'], icon: '✦' },
+      { title: 'Ruines oubliées', kinds: ['ruins'], icon: 'ᛟ' },
+      { title: 'Campements de pillards', kinds: ['camp'], icon: '⚑' },
+      { title: 'Cristaux de l’orage', kinds: ['crystal'], icon: '◆' },
+    ];
+    let html = '';
+    for (const sec of sections) {
+      const items = TELEPORT_DESTINATIONS.filter(d => sec.kinds.includes(d.kind));
+      if (!items.length) continue;
+      html += `<section class="tp-group"><h3><span>${sec.icon}</span>${sec.title}</h3><div class="tp-grid">`;
+      for (const d of items) {
+        const cost = Math.ceil(g.teleportCost(d));
+        const blocker = g.teleportBlocker(d);
+        let state = '';
+        if (d.kind === 'crystal') state = g.litCrystals.has(d.id) ? '<em class="tp-state on">Rallumé</em>' : '<em class="tp-state">Éteint</em>';
+        else if (d.kind === 'camp') state = g.clearedCamps.has(d.id) ? '<em class="tp-state on">Libéré</em>' : '<em class="tp-state">Pillards</em>';
+        else if (d.kind === 'boss') state = g.phase === 'victory' ? '<em class="tp-state on">Sköll vaincu</em>' : (g.canAwakenBoss() ? '<em class="tp-state warn">Sköll</em>' : '<em class="tp-state warn">Scellé</em>');
+        else if (d.kind === 'asgard') state = '<em class="tp-state on">Bifröst</em>';
+        html += `<button type="button" class="dest-card${blocker ? ' locked' : ''}" data-teleport-id="${d.id}" ${blocker ? 'disabled' : ''} aria-label="Voyager vers ${d.name}${blocker ? ' — ' + blocker : ''}">
+          <span class="dest-ico">${d.icon}</span>
+          <span class="dest-main">
+            <span class="dest-head"><strong>${d.name}</strong>${state}</span>
+            <span class="dest-desc">${d.desc}</span>
+            <span class="dest-foot"><span class="dest-cost">⚡ ${cost} énergie</span>${blocker ? `<span class="dest-block">${blocker}</span>` : '<span class="dest-go">Se téléporter</span>'}</span>
+          </span>
+        </button>`;
+      }
+      html += '</div></section>';
+    }
+    list.innerHTML = html;
+  }
 
   renderSkills() {
     const g = this.game; if (!g.skills) return;
@@ -457,6 +505,7 @@ export class UI {
     for (const r of RUINS) drawDot(r.x, r.z, '#b9b6a6', 2.4, 'rect');
     drawDot(VILLAGE.x, VILLAGE.z, '#e6c07b', 5, 'dot');
     drawDot(VILLAGE.x, VILLAGE.z, '#fff3d6', 2, 'dot');
+    drawDot(ASGARD.x, ASGARD.z, '#f6e0b0', 4.2, 'diamond');
     for (const c of CRYSTALS) drawDot(c.x, c.z, g.litCrystals.has(c.id) ? '#f6e0b0' : '#8fe6ff', 3.4, 'diamond');
     CAMPS.forEach((c, i) => {
       const done = g.clearedCamps.has(c.id);
@@ -516,6 +565,7 @@ export class UI {
     // roads names
     for (const r of RUINS) { mark(r.x, r.z, '#c9c6b5', 6, 'diamond'); label(r.name, r.x, r.z, '#e2dfd0'); }
     mark(VILLAGE.x, VILLAGE.z, '#e6c07b', 11); mark(VILLAGE.x, VILLAGE.z, '#fff3d6', 4); label(VILLAGE.name, VILLAGE.x, VILLAGE.z + 2, '#ffe9bd', -20);
+    mark(ASGARD.x, ASGARD.z, '#f0cf88', 9, 'diamond'); label('Asgard · Bifröst', ASGARD.x, ASGARD.z, '#ffe8b4', -18);
     for (const c of CRYSTALS) {
       const lit = g.litCrystals.has(c.id); mark(c.x, c.z, lit ? '#ffe6b0' : '#8fe6ff', 8, 'diamond');
       label(c.name, c.x, c.z, lit ? '#ffe9b8' : '#c8f3ff');

@@ -4,7 +4,7 @@ const KEY_ACTIONS = {
   KeyF: 'bolt', KeyH: 'skystrike', KeyU: 'ultimate', KeyE: 'interact',
 };
 const HOLD_KEYS = { KeyX: 'transform', KeyZ: 'parry', KeyB: 'overcharge', KeyC: 'throw' };
-const TAP_KEYS = { Space: 'jump', KeyT: 'slow', KeyM: 'map', Escape: 'pause', KeyP: 'skills', Tab: 'skills' };
+const TAP_KEYS = { Space: 'jump', KeyT: 'slow', KeyM: 'map', KeyK: 'travel', Escape: 'pause', KeyP: 'skills', Tab: 'skills' };
 
 export class Input {
   constructor(canvas, touchRoot, onAction) {

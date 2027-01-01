@@ -284,7 +284,42 @@ body.touch .combat-ind{top:128px}
 .legend span{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:9px;background:rgba(255,255,255,.035);border:1px solid var(--line-2)}
 .legend i{width:9px;height:9px;border-radius:50%;display:inline-block}
 .legend .lg-v{background:#e6c07b}.legend .lg-c{background:#ff7a5c}.legend .lg-k{background:#8fe6ff}.legend .lg-b{background:#ff9a4a}.legend .lg-p{background:#7fd88a}
-.legend .lg-done{background:#6d797b}
+.legend .lg-a{background:#f6e0b0;border-radius:2px;transform:rotate(45deg)}.legend .lg-done{background:#6d797b}
+.map-side-actions{display:flex;flex-direction:column;gap:8px;margin-top:14px}
+.map-side-actions .btn{width:100%}
+
+/* Voyage runique (téléportation) */
+.teleportbox{width:min(880px,96vw)}
+.tp-meta{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 14px;border-radius:12px;background:rgba(143,230,255,.07);border:1px solid rgba(143,230,255,.2);font-size:11.5px;color:#b9c9cc;margin-bottom:16px}
+.tp-meta b{color:var(--cyan-2);font-family:var(--display);font-size:13px;letter-spacing:.5px}
+.tp-meta kbd{font-size:10px}
+.teleport-list{display:flex;flex-direction:column;gap:18px;max-height:58dvh;overflow:auto;padding-right:4px;scrollbar-width:thin;scrollbar-color:rgba(230,192,123,.4) transparent}
+.tp-group h3{display:flex;align-items:center;gap:8px;font-family:var(--display);font-size:13px;letter-spacing:1.8px;color:#fff2d8;margin:0 0 9px;text-transform:uppercase}
+.tp-group h3 span{color:var(--gold)}
+.tp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.dest-card{display:flex;align-items:flex-start;gap:11px;width:100%;text-align:left;padding:11px 12px;border-radius:12px;background:rgba(255,255,255,.045);border:1px solid var(--line-2);transition:.16s;color:inherit}
+.dest-card:hover:not(:disabled){background:rgba(143,230,255,.09);border-color:rgba(143,230,255,.4);transform:translateY(-1px)}
+.dest-card:disabled{cursor:not-allowed;opacity:.58}
+.dest-card.locked{background:rgba(255,255,255,.025)}
+.dest-ico{flex:0 0 auto;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-size:16px;color:var(--gold-2);background:rgba(230,192,123,.12);border:1px solid rgba(230,192,123,.28)}
+.dest-card[data-teleport-id="asgard"] .dest-ico{color:#fff0c9;background:rgba(246,224,176,.18);border-color:rgba(246,224,176,.5);box-shadow:0 0 14px rgba(246,224,176,.18)}
+.dest-card[data-teleport-id="crystal1"] .dest-ico,.dest-card[data-teleport-id="crystal2"] .dest-ico,.dest-card[data-teleport-id="crystal3"] .dest-ico,.dest-card[data-teleport-id="crystal4"] .dest-ico,.dest-card[data-teleport-id="crystal5"] .dest-ico{color:var(--cyan-2);background:rgba(143,230,255,.1);border-color:rgba(143,230,255,.28)}
+.dest-main{display:flex;flex-direction:column;min-width:0;flex:1;gap:3px}
+.dest-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.dest-head strong{font-size:12.5px;letter-spacing:.3px;color:#f3f6f4}
+.tp-state{font-style:normal;font-size:9px;font-weight:700;letter-spacing:.7px;text-transform:uppercase;padding:2px 6px;border-radius:6px;background:rgba(255,255,255,.08);color:#a8b5b7;white-space:nowrap}
+.tp-state.on{background:rgba(127,216,138,.14);color:#a6ecb0}
+.tp-state.warn{background:rgba(255,154,74,.15);color:#ffc08a}
+.dest-desc{font-size:10.5px;line-height:1.45;color:#97a5a7}
+.dest-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;margin-top:3px;font-size:9.5px;letter-spacing:.3px}
+.dest-cost{color:var(--cyan-2);font-weight:700}
+.dest-go{color:var(--gold-2);font-weight:700}
+.dest-block{color:#e6a391}
+@media (max-width:760px){
+  .tp-grid{grid-template-columns:1fr}
+  .teleport-list{max-height:none;overflow:visible}
+  .tp-meta{gap:6px 12px;font-size:10.5px}
+}
 
 /* start / death / victory screens */
 .screen{position:absolute;inset:0;z-index:50;display:flex;align-items:center;justify-content:flex-start;padding:clamp(22px,5vw,74px);overflow:auto;

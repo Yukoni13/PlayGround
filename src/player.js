@@ -59,7 +59,7 @@ export class Player {
       case 'slam': return 3.8;
       case 'overcharge': return 11;
       case 'slow': return 13 - 0.8 * r('mobilite', 'slow');
-      case 'teleport': return 1.3;
+      case 'teleport': return CD_MAX.teleport;
       case 'dash': return 0.9 - 0.06 * r('mobilite', 'guard');
       default: return CD_MAX[name] || 1;
     }
@@ -304,12 +304,13 @@ export class Player {
   animate(dt, time, hSpeed) {
     const r = this.rig;
     const flying = this.flying, grounded = this.grounded;
-    // reset pose
+    // reset pose — body stays at -1.08 inside the waist-pivot tilt group so the boots rest at root height
+    const bodyBaseY = r.bodyBaseY ?? -1.08;
     r.tilt.rotation.set(0, 0, 0);
-    r.body.position.set(0, 0, 0); r.body.rotation.set(0, 0, 0);
+    r.body.position.set(0, bodyBaseY, 0); r.body.rotation.set(0, 0, 0);
     r.head.rotation.set(0, 0, 0);
     for (const k of ['armL', 'armR', 'elbowL', 'elbowR', 'legL', 'legR', 'kneeL', 'kneeR']) r[k].rotation.set(0, 0, 0);
-    r.body.position.y = Math.sin(time * 1.7) * 0.012;
+    r.body.position.y = bodyBaseY + Math.sin(time * 1.7) * 0.012;
 
     const moving = grounded && hSpeed > 0.5;
     this.walkPhase += dt * (moving ? 4.2 + hSpeed * 1.05 : 0);
@@ -350,7 +351,7 @@ export class Player {
     if (this.charging || this.overchargeCharging) {
       const cp = this.charging ? this.chargeP : this.overchargeP;
       const sh = Math.sin(time * 38) * 0.035 * cp;
-      r.body.position.y = -0.12; r.body.rotation.x = -0.08 + sh;
+      r.body.position.y = bodyBaseY - 0.12; r.body.rotation.x = -0.08 + sh;
       r.armR.rotation.x = -2.35 + sh; r.armR.rotation.z = 0.45; r.armL.rotation.x = -2.05 - sh; r.armL.rotation.z = -0.5;
       r.elbowR.rotation.x = -0.5; r.elbowL.rotation.x = -0.65;
       r.legL.rotation.x = -0.3; r.legR.rotation.x = 0.32; r.kneeL.rotation.x = 0.5; r.kneeR.rotation.x = 0.48;
@@ -369,7 +370,7 @@ export class Player {
         if (a.combo === 3) {
           r.armR.rotation.x = -1.15 - 1.35 * sw; r.armL.rotation.x = -1.15 - 1.25 * sw;
           r.armR.rotation.z = 0.2; r.armL.rotation.z = -0.2; r.elbowR.rotation.x = -0.5 * Math.max(0, sw); r.elbowL.rotation.x = -0.45 * Math.max(0, sw);
-          r.body.rotation.x = 0.1 - 0.32 * sw; r.body.position.y = 0.04 + 0.06 * Math.max(0, sw);
+          r.body.rotation.x = 0.1 - 0.32 * sw; r.body.position.y = bodyBaseY + 0.04 + 0.06 * Math.max(0, sw);
           r.legL.rotation.x = -0.25; r.legR.rotation.x = 0.25; r.kneeL.rotation.x = 0.25; r.kneeR.rotation.x = 0.25;
         } else {
           r.armR.rotation.x = -1.32 - 0.12 * Math.max(0, sw); r.armR.rotation.z = 0.32; r.armR.rotation.y = R * sw * 1.05;
@@ -382,12 +383,12 @@ export class Player {
         r.armR.rotation.x = -1.1 - 1.45 * sw; r.armL.rotation.x = -1.1 - 1.3 * sw;
         r.armR.rotation.z = 0.18; r.armL.rotation.z = -0.18;
         r.elbowR.rotation.x = -0.55 * Math.max(0, sw); r.elbowL.rotation.x = -0.5 * Math.max(0, sw);
-        r.body.rotation.x = 0.2 - 0.55 * sw; r.body.position.y = 0.03 + 0.09 * Math.max(0, sw);
+        r.body.rotation.x = 0.2 - 0.55 * sw; r.body.position.y = bodyBaseY + 0.03 + 0.09 * Math.max(0, sw);
         r.legL.rotation.x = -0.3; r.legR.rotation.x = 0.3; r.kneeL.rotation.x = 0.35; r.kneeR.rotation.x = 0.3;
       } else if (a.type === 'slam') {
         r.armR.rotation.x = -1.0 - 1.6 * sw; r.armL.rotation.x = -1.0 - 1.45 * sw;
         r.armR.rotation.z = 0.22; r.armL.rotation.z = -0.22; r.elbowR.rotation.x = -0.5 * Math.max(0, sw); r.elbowL.rotation.x = -0.45 * Math.max(0, sw);
-        r.body.rotation.x = 0.3 - 0.62 * sw; r.body.position.y = 0.42 * Math.max(0, sw);
+        r.body.rotation.x = 0.3 - 0.62 * sw; r.body.position.y = bodyBaseY + 0.42 * Math.max(0, sw);
         r.legL.rotation.x = -0.55 * Math.max(0, sw); r.legR.rotation.x = 0.4 * Math.max(0, sw); r.kneeL.rotation.x = 0.85 * Math.max(0, sw); r.kneeR.rotation.x = 0.7 * Math.max(0, sw);
       } else if (a.type === 'throw') {
         r.armR.rotation.x = -1.1 - 1.25 * sw; r.armR.rotation.z = 0.25; r.elbowR.rotation.x = -0.55 * Math.max(0, sw);
@@ -908,6 +909,17 @@ export class Player {
     g.say('Le temps ralentit autour de vous…');
     g.ui.toast('Ralenti temporel activé', 'energy');
   }
+  teleportBurst(old, tx, ty, tz) {
+    const g = this.game;
+    g.fx.column(old, { height: 20, radius: 0.9, color: '#bfe9ff', life: 0.4 });
+    g.fx.bolt({ x: old.x, y: old.y + 25, z: old.z }, old, { color: '#bfe9ff', life: 0.22, branches: 1, columnHeight: 25, columnRadius: 0.6, sparkCount: 12, flash: 70 });
+    g.fx.spark(old, 14, { color: '#bfe9ff', speed: 6 });
+    const nw = { x: tx, y: ty + 1.2, z: tz };
+    g.fx.bolt({ x: tx, y: ty + 30, z: tz }, nw, { color: '#d6f3ff', life: 0.26, branches: 2, columnHeight: 30, columnRadius: 0.8, sparkCount: 16, flash: 100 });
+    g.fx.shockwave({ x: tx, y: ty, z: tz }, 3.2, '#9fe6ff', { life: 0.4 });
+    g.fx.trail(nw, '#bfe9ff', 10, 0.8);
+    g.audio.teleport(); g.addShake(0.28);
+  }
   castTeleport() {
     const g = this.game;
     if (this.cd.teleport > 0) return;
@@ -924,18 +936,30 @@ export class Player {
     [tx, tz] = g.world.resolveCircle(tx, tz, this.radius);
     const ty = surfaceHeight(tx, tz);
     const old = { x: this.x, y: this.y + 1.2, z: this.z };
-    g.fx.column(old, { height: 20, radius: 0.9, color: '#bfe9ff', life: 0.4 });
-    g.fx.bolt({ x: old.x, y: old.y + 25, z: old.z }, old, { color: '#bfe9ff', life: 0.22, branches: 1, columnHeight: 25, columnRadius: 0.6, sparkCount: 12, flash: 70 });
-    g.fx.spark(old, 14, { color: '#bfe9ff', speed: 6 });
     this.x = tx; this.z = tz; this.y = ty; this.vx = this.vz = this.vy = 0; this.grounded = true; this.flying = false;
     this.invulnT = Math.max(this.invulnT, 0.35); this.action = null;
-    const nw = { x: tx, y: ty + 1.2, z: tz };
-    g.fx.bolt({ x: tx, y: ty + 30, z: tz }, nw, { color: '#d6f3ff', life: 0.26, branches: 2, columnHeight: 30, columnRadius: 0.8, sparkCount: 16, flash: 100 });
-    g.fx.shockwave({ x: tx, y: ty, z: tz }, 3.2, '#9fe6ff', { life: 0.4 });
-    g.fx.trail(nw, '#bfe9ff', 10, 0.8);
-    g.audio.teleport(); g.addShake(0.28);
+    this.teleportBurst(old, tx, ty, tz);
     this.addAwakening(3);
     this.syncGroup();
+  }
+  /* Voyage runique vers une destination choisie dans l'interface. */
+  fastTravel(x, z, cost) {
+    const g = this.game;
+    if (!this.alive || this.unworthy || this.cd.teleport > 0 || this.energy < cost) return false;
+    let tx = x, tz = z;
+    if (g.sealClosed && Math.hypot(tx - g.arenaCenter.x, tz - g.arenaCenter.z) < 29.4) return false;
+    [tx, tz] = g.world.resolveCircle(tx, tz, this.radius);
+    const ty = surfaceHeight(tx, tz);
+    const old = { x: this.x, y: this.y + 1.2, z: this.z };
+    this.energy -= cost; this.cd.teleport = this.cdMax('teleport');
+    this.cancelCharges(); this.cancelThrowAim();
+    this.vx = this.vz = this.vy = 0; this.grounded = true; this.flying = false; this.dashT = 0; this.hitStun = 0;
+    this.x = tx; this.z = tz; this.y = ty; this.invulnT = Math.max(this.invulnT, 0.45); this.action = null;
+    this.teleportBurst(old, tx, ty, tz);
+    this.addAwakening(3);
+    this.syncGroup();
+    g._camInit = false;
+    return true;
   }
   dash() {
     const g = this.game;

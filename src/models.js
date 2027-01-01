@@ -316,7 +316,7 @@ export function createThor() {
 
   shadowAll(root);
   return {
-    root, tilt, body, head, cape, capePivot, capeBase,
+    root, tilt, body, bodyBaseY: -1.08, head, cape, capePivot, capeBase,
     armL: armL.shoulder, armR: armR.shoulder, elbowL: armL.elbow, elbowR: armR.elbow,
     handL: armL.hand, handR: armR.hand, hammerMount,
     legL: legL.hip, legR: legR.hip, kneeL: legL.knee, kneeR: legR.knee,
