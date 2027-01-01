@@ -356,6 +356,57 @@ function makeArenaTexture() {
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
+/* ------------------------------ ASGARD ----------------------------- */
+export function createAsgard() {
+  const g = new THREE.Group();
+  const lightGold = mat('#e2bd72', 0.32, 0.82);
+  const rune = glowMat(C.runeGold, 1.8);
+  const cyan = glowMat('#8fe6ff', 1.9);
+  const ember = glowMat('#ffe6b0', 2.4);
+  const TAU = Math.PI * 2;
+  // stepped golden dais — its inner plaza is flush with the terrain when placed at h - 0.98
+  add(g, new THREE.CylinderGeometry(15.2, 16.2, 0.5, 40), M.stoneDark, 0, 0.22, 0);
+  add(g, new THREE.CylinderGeometry(13.0, 13.6, 0.34, 40), M.stone, 0, 0.61, 0);
+  add(g, new THREE.CylinderGeometry(10.2, 10.5, 0.24, 40), M.stoneLight, 0, 0.88, 0);
+  add(g, new THREE.CylinderGeometry(8.6, 8.8, 0.16, 40), lightGold, 0, 0.98, 0);
+  // glowing rings & rune spokes
+  add(g, new THREE.TorusGeometry(9.5, 0.1, 6, 72), rune, 0, 1.07, 0, Math.PI / 2);
+  add(g, new THREE.TorusGeometry(6.1, 0.07, 6, 56), cyan, 0, 1.07, 0, Math.PI / 2);
+  add(g, new THREE.TorusGeometry(2.1, 0.06, 6, 36), rune, 0, 1.07, 0, Math.PI / 2);
+  for (let i = 0; i < 12; i++) {
+    const a = i / 12 * TAU;
+    add(g, new THREE.BoxGeometry(0.14, 0.035, 3.2), i % 2 ? rune : cyan, Math.cos(a) * 7.6, 1.07, Math.sin(a) * 7.6, 0, Math.PI / 2 - a, 0);
+  }
+  // colonnade
+  const colliders = [];
+  for (let i = 0; i < 8; i++) {
+    const a = i / 8 * TAU + Math.PI / 8;
+    const x = Math.cos(a) * 12.0, z = Math.sin(a) * 12.0;
+    add(g, new THREE.CylinderGeometry(0.95, 1.15, 0.5, 10), lightGold, x, 0.9, z);
+    add(g, new THREE.CylinderGeometry(0.58, 0.72, 6.2, 10), M.stoneLight, x, 4.15, z);
+    for (let k = 0; k < 3; k++) add(g, new THREE.TorusGeometry(0.7, 0.055, 6, 18), rune, x, 1.8 + k * 1.8, z, Math.PI / 2);
+    add(g, new THREE.CylinderGeometry(0.95, 0.7, 0.45, 10), lightGold, x, 7.45, z);
+    add(g, new THREE.OctahedronGeometry(0.38, 0), ember, x, 8.05, z, 0, 0, 0, 0.8, 1.4, 0.8);
+    colliders.push({ x, z, r: 0.9, h: 7.5, type: 'ruin' });
+  }
+  // floating heart of the Bifröst
+  add(g, new THREE.OctahedronGeometry(0.72, 1), ember, 0, 4.4, 0, 0, 0, 0, 0.85, 1.35, 0.85);
+  add(g, new THREE.TorusGeometry(1.5, 0.07, 6, 32), rune, 0, 4.4, 0, Math.PI / 2);
+  add(g, new THREE.TorusGeometry(2.2, 0.045, 6, 32), cyan, 0, 4.4, 0, 0.35, 0, 0.2);
+  // two tall gate pillars framing the Bifröst path (south entrance)
+  for (const sx of [-1, 1]) {
+    add(g, new THREE.BoxGeometry(1.5, 9.2, 1.5), lightGold, sx * 3.4, 5.45, 11.6);
+    add(g, new THREE.BoxGeometry(2.1, 0.55, 2.1), M.stoneLight, sx * 3.4, 10.1, 11.6);
+    add(g, new THREE.BoxGeometry(0.6, 4.2, 0.12), cyan, sx * 3.4, 5.4, 12.37);
+    colliders.push({ x: sx * 3.4, z: 11.6, r: 1.0, h: 10.4, type: 'ruin' });
+  }
+  add(g, new THREE.BoxGeometry(8.4, 0.9, 1.6), lightGold, 0, 10.3, 11.6);
+  add(g, new THREE.BoxGeometry(4.2, 2.2, 0.25), ember, 0, 9.6, 12.1);
+  shadow(g);
+  g.traverse(o => { if (o.isMesh && o.material && o.material.emissiveIntensity > 1.5) o.castShadow = false; });
+  return { group: g, colliders };
+}
+
 /* ------------------------------ PROPS ------------------------------ */
 export function createBarrel() {
   const g = new THREE.Group();

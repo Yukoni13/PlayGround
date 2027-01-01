@@ -1,11 +1,11 @@
 import * as THREE from '../vendor/three.module.min.js';
 import { clamp, lerp, smoothstep, fbm, hash2, mulberry32, TAU, damp } from './utils.js';
 import {
-  WORLD_RADIUS, WATER_LEVEL, VILLAGE, BOSS_ARENA, RUINS, CAMPS, CRYSTALS, FOOD_BASKETS, RESCUES, HUNGRY, HAMLET_RAID, FIRE,
+  WORLD_RADIUS, WATER_LEVEL, VILLAGE, ASGARD, BOSS_ARENA, RUINS, CAMPS, CRYSTALS, FOOD_BASKETS, RESCUES, HUNGRY, HAMLET_RAID, FIRE,
 } from './config.js';
 import {
   add, shadow, mergeGeos, C, SM, createHouse, createFire, createBanner, createCage, createTent, createCrystal,
-  createStoneCircle, createTemple, createArena, createBarrel, createCrate, createBasket, createWell, createStall,
+  createStoneCircle, createTemple, createArena, createAsgard, createBarrel, createCrate, createBasket, createWell, createStall,
   createWatchtower, createBoat, createPalisade, createRuneStone, createShieldProp, createFence, createLogPile, createCampTable,
 } from './structures.js';
 import { makeGlowTexture, makeCloudTexture, makeGroundTexture, makePathTexture, makeWaterTexture } from './textures.js';
@@ -15,6 +15,7 @@ export function riverX(z) { return 34 + 20 * Math.sin(z * 0.018 + 0.4) + 7 * Mat
 const BRIDGE = { x: riverX(24), z: 24, halfL: 13.5, halfW: 2.35, y: 0.46 };
 const FLATS = [
   { x: VILLAGE.x, z: VILLAGE.z, r: 24, f: 17, h: VILLAGE.h },
+  { x: ASGARD.x, z: ASGARD.z, r: 17, f: 16, h: ASGARD.h },
   { x: BOSS_ARENA.x, z: BOSS_ARENA.z, r: 27, f: 17, h: BOSS_ARENA.h },
   ...CAMPS.map(c => ({ x: c.x, z: c.z, r: 11, f: 12, h: c.h })),
   ...RUINS.map(r => ({ x: r.x, z: r.z, r: 7.5, f: 10, h: r.h })),
@@ -85,6 +86,7 @@ export class World {
     this.buildCamps();
     this.buildCrystals();
     this.buildRuins();
+    this.buildAsgard();
     this.buildArena();
     this.buildDecor();
     this.buildMap();
@@ -94,7 +96,10 @@ export class World {
   resolveCircle(x, z, r) {
     for (const c of this.colliders) {
       const dx = x - c.x, dz = z - c.z, min = r + c.r, d2 = dx * dx + dz * dz;
-      if (d2 < min * min && d2 > 1e-8) { const d = Math.sqrt(d2); x = c.x + dx / d * min; z = c.z + dz / d * min; }
+      if (d2 < min * min) {
+        if (d2 > 1e-8) { const d = Math.sqrt(d2); x = c.x + dx / d * min; z = c.z + dz / d * min; }
+        else { x = c.x + min; z = c.z; }
+      }
     }
     const rr = Math.hypot(x, z), lim = WORLD_RADIUS;
     if (rr > lim) { x *= lim / rr; z *= lim / rr; }
@@ -224,7 +229,7 @@ export class World {
     });
     this.sky = new THREE.Mesh(skyGeo, this.skyMat); this.sky.renderOrder = -10; this.sky.frustumCulled = false; this.scene.add(this.sky);
     // stars
-    const N = 700, sp = new Float32Array(N * 3), srng = mulberry32(42);
+    const N = this.lowFx ? 420 : 700, sp = new Float32Array(N * 3), srng = mulberry32(42);
     for (let i = 0; i < N; i++) {
       const a = srng() * TAU, y = 0.06 + srng() * 0.94, rr = Math.sqrt(1 - y * y);
       sp[i * 3] = Math.cos(a) * rr * 780; sp[i * 3 + 1] = y * 780; sp[i * 3 + 2] = Math.sin(a) * rr * 780;
@@ -236,7 +241,8 @@ export class World {
     const ctex = makeCloudTexture();
     this.clouds = [];
     const crng = mulberry32(77);
-    for (let i = 0; i < 26; i++) {
+    const cloudCount = this.lowFx ? 14 : 26;
+    for (let i = 0; i < cloudCount; i++) {
       const m = new THREE.SpriteMaterial({ map: ctex, transparent: true, opacity: 0.4, depthWrite: false, fog: false });
       const s = new THREE.Sprite(m);
       const sc = 80 + crng() * 95;
@@ -482,6 +488,16 @@ export class World {
       for (const c of built.colliders) this.addCollider(def.x + c.x, def.z + c.z, c.r, c.h, c.type);
       this.ruinData.push({ def, built });
     });
+  }
+
+  /* ------------------------------ ASGARD ----------------------------- */
+  buildAsgard() {
+    const built = createAsgard();
+    // The golden plaza's inner floor sits at local y = 1.06; keep it flush with surfaceHeight(ASGARD).
+    built.group.position.set(ASGARD.x, ASGARD.h - 1.06, ASGARD.z);
+    this.group.add(built.group);
+    for (const c of built.colliders) this.addCollider(ASGARD.x + c.x, ASGARD.z + c.z, c.r, c.h, c.type);
+    this.asgard = { built, center: { x: ASGARD.x, z: ASGARD.z, y: ASGARD.h } };
   }
 
   /* ------------------------------- ARENA ----------------------------- */

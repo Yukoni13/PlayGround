@@ -21,6 +21,18 @@ export const CRYSTALS = [
   { id: 'crystal4', name: 'Cristal des Cendres', x: -42, z: -96, r: 4, h: 5.6, icon: '◆' },
   { id: 'crystal5', name: 'Cristal de l’Aurore', x: 96, z: 88, r: 4, h: 4.0, icon: '◆' },
 ];
+export const ASGARD = { id: 'asgard', name: 'Asgard', x: 122, z: -112, r: 16, h: 8.2, icon: 'ᛉ' };
+
+/* Destinations du voyage runique (interface de téléportation). */
+export const TELEPORT_DESTINATIONS = [
+  { id: VILLAGE.id, kind: 'village', name: VILLAGE.name, x: VILLAGE.x, z: VILLAGE.z, r: VILLAGE.r, icon: VILLAGE.icon, cost: 10, desc: 'Le foyer du Hameau de Brume et Eldra la voyante.' },
+  { id: ASGARD.id, kind: 'asgard', name: ASGARD.name, x: ASGARD.x, z: ASGARD.z, r: ASGARD.r, icon: ASGARD.icon, cost: 18, desc: 'La cité d’or des dieux, veillée par le Bifröst.' },
+  { id: BOSS_ARENA.id, kind: 'boss', name: BOSS_ARENA.name, x: BOSS_ARENA.x, z: BOSS_ARENA.z, r: BOSS_ARENA.r, icon: BOSS_ARENA.icon, cost: 18, desc: 'Le col scellé où sommeille Sköll.' },
+  ...RUINS.map(d => ({ id: d.id, kind: 'ruins', name: d.name, x: d.x, z: d.z, r: d.r, icon: d.icon, cost: 14, desc: 'Un sanctuaire oublié de la vallée.' })),
+  ...CAMPS.map(d => ({ id: d.id, kind: 'camp', name: d.name, x: d.x, z: d.z, r: d.r, icon: d.icon, cost: 16, desc: 'Un campement de pillards à pacifier.' })),
+  ...CRYSTALS.map(d => ({ id: d.id, kind: 'crystal', name: d.name, x: d.x, z: d.z, r: d.r, icon: d.icon, cost: 12, desc: 'Un cristal de l’orage à rallumer.' })),
+];
+
 export const START = { x: -13.5, z: 29.5, yaw: -0.72 };
 export const FIRE = { x: -26, z: 31 };
 export const ELDER_POS = { x: -29.5, z: 35.2 };

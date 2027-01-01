@@ -1,7 +1,7 @@
 import * as THREE from '../vendor/three.module.min.js';
 import {
-  WORLD_RADIUS, WATER_LEVEL, DAY_LENGTH, START_HOUR, VILLAGE, BOSS_ARENA, RUINS, CAMPS, CRYSTALS,
-  START, ELDER_POS, FOOD_BASKETS, HUNGRY, RESCUES, HAMLET_RAID, SKILLS, MAX_RANK, QUEST_TEXT, ELDER_LINES, UNWORTHY_LINES,
+  WORLD_RADIUS, WATER_LEVEL, DAY_LENGTH, START_HOUR, VILLAGE, ASGARD, BOSS_ARENA, RUINS, CAMPS, CRYSTALS,
+  TELEPORT_DESTINATIONS, START, ELDER_POS, FOOD_BASKETS, HUNGRY, RESCUES, HAMLET_RAID, SKILLS, MAX_RANK, QUEST_TEXT, ELDER_LINES, UNWORTHY_LINES,
 } from './config.js';
 import { clamp, lerp, damp, rand, pick, TAU, dist2D, smoothstep, angleDiff, bearingOf, fmtTime } from './utils.js';
 import { World, surfaceHeight, terrainHeight } from './world.js';
@@ -45,8 +45,10 @@ const RESCUED_LINES = [
 export class Game {
   constructor(canvas) {
     this.canvas = canvas;
-    this.lowFx = matchMedia('(pointer: coarse)').matches || innerWidth <= 820 || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
-    this.maxDpr = Math.min(devicePixelRatio || 1, this.lowFx ? 1.2 : 1.7);
+    this.isMobile = matchMedia('(pointer: coarse)').matches || innerWidth <= 820;
+    this.lowFx = this.isMobile || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4);
+    // Mobile is capped at 1.2 and desktop at 1.7 regardless of CPU heuristics.
+    this.maxDpr = Math.min(devicePixelRatio || 1, this.isMobile ? 1.2 : 1.7);
     const renderer = this.renderer = new THREE.WebGLRenderer({ canvas, antialias: !this.lowFx, powerPreference: 'high-performance', alpha: false, stencil: false });
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -299,6 +301,7 @@ export class Game {
     if (name === 'pause') { if (down) this.togglePause(); return; }
     if (name === 'map') { if (down) this.togglePanel('map'); return; }
     if (name === 'skills') { if (down) this.togglePanel('skills'); return; }
+    if (name === 'travel') { if (down) this.togglePanel('teleport'); return; }
     if (this.panel) return;
     if (this.deathShown || this.over) return;
     if (!p.alive) return;
@@ -338,6 +341,40 @@ export class Game {
   }
 
   /* ============================ PANELS / PAUSE ======================== */
+  /* ======================= VOYAGE RUNIQUE (TÉLÉPORTATION) ============= */
+  teleportCost(dest) {
+    return Math.max(4, dest.cost - 2 * this.skillRank('mobilite', 'teleport'));
+  }
+  teleportBlocker(dest) {
+    const p = this.player;
+    if (!p || !p.alive) return 'Thor n’est pas en état de voyager.';
+    if (p.unworthy) return 'Mjölnir reste sourd — regagnez votre honneur.';
+    if (this.bossFightActive) return 'Impossible de quitter le Col pendant le combat contre Sköll.';
+    if (p.cd.teleport > 0) return `Le voyage runique se recharge (${Math.max(0.1, p.cd.teleport).toFixed(1)} s).`;
+    if (dest.kind === 'boss' && !this.canAwakenBoss()) return 'La barrière runique scelle le Col du Crâne.';
+    if (this.sealClosed && Math.hypot(dest.x - this.arenaCenter.x, dest.z - this.arenaCenter.z) < 29.4) return 'La barrière runique scelle cette zone.';
+    const cost = this.teleportCost(dest);
+    if (p.energy < cost) return `Énergie insuffisante (${Math.ceil(cost)} requis).`;
+    return '';
+  }
+  teleportToDestination(id) {
+    const dest = TELEPORT_DESTINATIONS.find(d => d.id === id);
+    if (!dest) return false;
+    const blocker = this.teleportBlocker(dest);
+    if (blocker) { this.ui.toast(blocker, 'danger'); this.audio.fail(); return false; }
+    const cost = this.teleportCost(dest);
+    if (!this.player.fastTravel(dest.x, dest.z, cost)) {
+      this.ui.toast('Le voyage runique échoue.', 'danger'); this.audio.fail(); return false;
+    }
+    this.closePanels();
+    this.ui.toast(`Voyage runique · ${dest.name}`, 'energy');
+    this.say(`La foudre vous porte jusqu’à ${dest.name}.`, 3.2);
+    this.questStamp++;
+    this._zoneT = 0;
+    this.save();
+    return true;
+  }
+
   togglePause() { if (this.panel) this.closePanels(); else this.openPanel('pause'); }
   togglePanel(name) { if (this.panel === name) this.closePanels(); else this.openPanel(name); }
   openPanel(name) {
@@ -839,11 +876,13 @@ export class Game {
     this._zoneT = (this._zoneT || 0) - dt; if (this._zoneT > 0) return;
     this._zoneT = 0.35;
     const dV = Math.hypot(p.x - VILLAGE.x, p.z - VILLAGE.z);
+    const dA = Math.hypot(p.x - ASGARD.x, p.z - ASGARD.z);
     const dB = Math.hypot(p.x - BOSS_ARENA.x, p.z - BOSS_ARENA.z);
     let label = 'Vallée de Vanaheim';
     if (dV < 27) label = VILLAGE.name;
     for (const c of CAMPS) { if (Math.hypot(p.x - c.x, p.z - c.z) < 16) label = c.name + (this.clearedCamps.has(c.id) ? ' · libéré' : ''); }
     for (const r of RUINS) { if (Math.hypot(p.x - r.x, p.z - r.z) < 15) label = r.name; }
+    if (dA < 19) label = ASGARD.name;
     if (dB < 33) label = BOSS_ARENA.name;
     if (label !== this.zoneLabel) {
       this.zoneLabel = label;
@@ -1072,6 +1111,8 @@ export class Game {
   /* ============================== MISC ================================ */
   applySize() {
     const w = innerWidth, h = innerHeight;
+    this.isMobile = matchMedia('(pointer: coarse)').matches || w <= 820;
+    this.maxDpr = Math.min(devicePixelRatio || 1, this.isMobile ? 1.2 : 1.7);
     this.renderer.setPixelRatio(Math.min(devicePixelRatio || 1, this.maxDpr));
     this.renderer.setSize(w, h, false);
     this.camera.aspect = w / h; this.camera.updateProjectionMatrix();

@@ -27,18 +27,21 @@ python3 -m http.server 8080
 | Sprint / Descendre en vol | `Maj` | — |
 | Interagir | `E` | `E · PARLER` |
 | Compétences / Carte / Pause | `P` ou `Tab` / `M` / `Échap` | Boutons en haut à droite |
+| Voyage runique (téléportation) | `K` (ou Carte → Voyage runique) | Pause → Voyage runique (ou Carte → Voyage runique) |
 
 La **sensibilité de la caméra** se règle dans le menu Pause (curseur de 0,40× à 2,00×). Le réglage est mémorisé sur l’appareil.
 
 ## Astuces de combat
 
+- **Voyage runique** : ouvrez l’interface avec `K` (ou Pause / Carte → Voyage runique sur mobile) pour vous téléporter vers une destination débloquée. Chaque trajet consume de l’énergie et déclenche la recharge de 1,5 s ; la barrière du Col du Crâne bloque l’accès au boss tant que les épreuves d’Eldra ne sont pas accomplies.
 - **Surcharge** : maintenez `B` (ou le bouton `⚡` sur mobile) pour charger la foudre, puis relâchez. Une charge complète déclenche automatiquement la Surcharge, plus longue et plus puissante ; un appui trop bref est ignoré.
 - **Mjölnir** : maintenez `C` (ou `LANCER` sur mobile) pour passer en visée façon FPS : la caméra zoome, un réticule verrouille la cible et la charge monte. Plus vous restez appuyé, plus le lancer est rapide, puissant et lointain (jusqu’à 100 %). Relâchez pour lancer ; Mjölnir reste ensuite en vol ou planté au sol et ne revient **que** si vous appuyez à nouveau sur `C` / `RAPPEL` (ou `R` au clavier). Le bouton affiche `RAPPEL` tant que Mjölnir est sorti. Sur mobile, les pouvoirs sont rangés dans le tiroir `✦ POUVOIRS` pour garder l’écran dégagé.
 - **Éveil** : maintenez `X` (ou `♜` sur mobile) puis relâchez. Plus l’appui est long, plus l’Éveil est puissant : puissance des dégâts, rayon d’explosion et durée augmentent avec la charge (de 35 % à 100 %). Un appui trop bref est ignoré.
 
 ## Contenu
 
-- Monde ouvert procédural : relief, rivière, pont, forêt, ruines, villages et arène du boss.
+- Monde ouvert procédural : relief, rivière, pont, forêt, ruines, villages, arène du boss et cité d’Asgard reliée par le Bifröst.
+- Voyage runique : interface de téléportation exposant le Hameau de Brume, Asgard, le Col du Crâne, les ruines, les campements et les cristaux de l’orage, avec coût en énergie, recharge de 1,5 s et zones scellées.
 - Cycle jour/nuit, météo dynamique (ciel dégagé, nuageux, orage) et éclairage adaptatif.
 - Quêtes scénarisées : raid du hameau, parole d’Eldra, épreuves (3 cristaux + 1 camp), boss en deux phases.
 - Progression : niveaux, expérience, honneur, arme/armure, arbre de compétences (Marteau, Foudre, Mobilité).

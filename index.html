@@ -40,6 +40,7 @@
         <div class="env"><span class="wicon" id="weatherIcon">☁</span><span class="wtxt" id="weatherText">NUAGEUX</span><b id="clock">16:54</b></div>
         <button class="iconbtn hide-sm" id="btnSkills" title="Compétences (P)">✦<span class="dot hidden" id="ptsDot"></span></button>
         <button class="iconbtn hide-sm" id="btnMap" title="Carte (M)">⌖</button>
+        <button class="iconbtn hide-sm" id="btnTeleport" title="Voyage runique (K)">ᛉ</button>
         <button class="iconbtn" id="btnSound" title="Son">♪</button>
         <button class="iconbtn" id="btnPause" title="Pause (Échap)">⏸</button>
       </div>
@@ -181,14 +182,42 @@
         <div>
           <div class="legend">
             <span><i class="lg-v"></i> Hameau de Brume · Eldra</span>
+            <span><i class="lg-a"></i> Asgard · Bifröst</span>
             <span><i class="lg-c"></i> Camps de pillards</span>
             <span><i class="lg-k"></i> Cristaux de l’orage</span>
             <span><i class="lg-b"></i> Col du Crâne · Sköll</span>
             <span><i class="lg-p"></i> Vous</span>
           </div>
-          <p class="lead2" style="margin-top:14px;font-size:11.5px">Les terres du serment s’étendent sur plus de deux kilomètres. Le fleuve sépare le hameau des camps de l’est ; le col maudit veille au nord.</p>
-          <button class="btn" data-close="panelMap">Fermer · M</button>
+          <p class="lead2" style="margin-top:14px;font-size:11.5px">Les terres du serment s’étendent sur plus de deux kilomètres. Le fleuve sépare le hameau des camps de l’est ; le col maudit veille au nord, et le Bifröst mène à Asgard.</p>
+          <div class="map-side-actions">
+            <button class="btn" id="btnMapTeleport" type="button">ᛉ Voyage runique · K</button>
+            <button class="btn" data-close="panelMap">Fermer · M</button>
+          </div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Voyage runique / Téléportation -->
+  <div class="overlay" id="panelTeleport" aria-hidden="true">
+    <div class="panelbox teleportbox">
+      <div class="p-head">
+        <div>
+          <div class="eyebrow">✦ &nbsp;VOYAGE RUNIQUE</div>
+          <h2>Les chemins de la <em>foudre</em></h2>
+          <p class="lead2">Choisissez une destination et laissez la foudre vous y porter dans une colonne d’éclairs. Chaque voyage consume de l’énergie et impose une recharge de 1,5 seconde ; les zones scellées par la barrière runique restent inaccessibles.</p>
+        </div>
+        <button class="closeX" data-close="panelTeleport" aria-label="Fermer">✕</button>
+      </div>
+      <div class="tp-meta">
+        <span>Énergie disponible : <b id="teleportEnergy">100 / 100</b></span>
+        <span>Recharge : <b>1,5 s</b></span>
+        <span>Raccourci : <kbd>K</kbd></span>
+      </div>
+      <div class="teleport-list" id="teleportList"></div>
+      <div class="btnrow">
+        <button class="btn" data-close="panelTeleport">Fermer · K</button>
+        <span style="font-size:11px;color:#8b989a">Le voyage runique coûte moins d’énergie avec la compétence « Éclair lointain ». Le Col du Crâne s’ouvre après les épreuves d’Eldra.</span>
       </div>
     </div>
   </div>
@@ -203,6 +232,7 @@
         <button class="btn primary" id="btnResume">Reprendre</button>
         <button class="btn" id="btnPauseSkills">Compétences</button>
         <button class="btn" id="btnPauseMap">Carte</button>
+        <button class="btn" id="btnPauseTeleport">ᛉ Voyage runique</button>
         <button class="btn" id="btnSave">Sauvegarder</button>
         <button class="btn ghost" id="btnMute2">Son</button>
         <button class="btn danger" id="btnRestart">Nouvelle partie</button>
